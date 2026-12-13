@@ -1,0 +1,97 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { ShowEngine, clampStat } from '../server/showEngine';
+import { DEFAULT_SHOW_SCRIPT } from '../shared/defaultShow';
+
+describe('ShowEngine', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('clamps stats cleanly between 0 and 100', () => {
+    expect(clampStat(150)).toBe(100);
+    expect(clampStat(-25)).toBe(0);
+    expect(clampStat(42.6)).toBe(43);
+    expect(clampStat(Number.NaN)).toBe(0);
+  });
+
+  it('navigates cues and applies statDeltaOnEnter', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    const startWater = engine.getState().stats.water;
+
+    // Cue 2 is Day 1 Vote which applies { water: -15, hunger: -15 }
+    engine.goToCueById('cue-day1-vote');
+    const state = engine.getState();
+
+    expect(state.currentCue.id).toBe('cue-day1-vote');
+    expect(state.stats.water).toBe(startWater - 15);
+    expect(state.vote?.status).toBe('idle');
+    engine.destroy();
+  });
+
+  it('enforces Kahoot 1-device-1-vote rule and computes accurate percentages', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day1-vote');
+    engine.startVote();
+
+    // 3 votes: 2 for water, 1 for spear
+    expect(engine.castVote('phone-1', 'opt-water').accepted).toBe(true);
+    // Duplicate vote from phone-1 must be rejected!
+    expect(engine.castVote('phone-1', 'opt-spear')).toEqual({
+      accepted: false,
+      reason: 'already_voted',
+    });
+    expect(engine.castVote('phone-2', 'opt-water').accepted).toBe(true);
+    expect(engine.castVote('phone-3', 'opt-spear').accepted).toBe(true);
+
+    const state = engine.getState();
+    expect(state.vote?.totalVotes).toBe(3);
+    expect(state.vote?.percentages['opt-water']).toBe(67);
+    expect(state.vote?.percentages['opt-spear']).toBe(33);
+
+    // Lock vote and verify winning stat delta (+25 water)
+    const waterBeforeLock = state.stats.water;
+    const locked = engine.lockVote();
+    expect(locked?.status).toBe('locked');
+    expect(locked?.winnerOptionId).toBe('opt-water');
+    expect(engine.getState().stats.water).toBe(clampStat(waterBeforeLock + 25));
+
+    // Votes after lock must be rejected
+    expect(engine.castVote('phone-4', 'opt-spear').accepted).toBe(false);
+    engine.destroy();
+  });
+
+  it('auto-locks vote when countdown reaches 0 and supports Operator override', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day1-vote');
+    engine.startVote();
+
+    engine.castVote('p1', 'opt-water');
+    // Operator overrides winner to opt-spear despite opt-water leading
+    const locked = engine.lockVote('opt-spear');
+    expect(locked?.winnerOptionId).toBe('opt-spear');
+
+    // Test countdown expiry auto-lock
+    engine.startVote();
+    vi.advanceTimersByTime(21_000);
+    expect(engine.getState().vote?.status).toBe('locked');
+    engine.destroy();
+  });
+
+  it('updates fish counts and rewards stats when fish is caught', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day1-fishing');
+    engine.setStats({ hunger: 40, arsenic: 10 });
+
+    engine.handleFishCaught();
+    const state = engine.getState();
+    expect(state.fishCaughtCount).toBe(1);
+    expect(state.fishCaughtTotal).toBe(1);
+    expect(state.stats.hunger).toBe(58); // +18 hunger from Day 1 fishing cue
+    expect(state.stats.arsenic).toBe(18); // +8 arsenic exposure
+    engine.destroy();
+  });
+});

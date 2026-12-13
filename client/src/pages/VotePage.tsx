@@ -1,0 +1,280 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  Clock,
+  Diamond,
+  Droplets,
+  Heart,
+  Radio,
+  ShieldPlus,
+  Square as SquareIcon,
+  Triangle,
+  Trophy,
+  Users,
+  Utensils,
+  Waves,
+} from 'lucide-react';
+import { useShowSocket } from '../lib/socket';
+
+const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
+const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
+
+function getOrCreateVoterId(): string {
+  const key = 'mekong_voter_id_v1';
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const generated = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(key, generated);
+    return generated;
+  } catch {
+    return `v_${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+export const VotePage: React.FC = () => {
+  const { socket, connected, state } = useShowSocket('voter');
+  const voterId = useMemo(() => getOrCreateVoterId(), []);
+  const [votedByRound, setVotedByRound] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState<string>('');
+
+  const vote = state?.vote ?? null;
+  const votedOptionId = vote ? votedByRound[vote.roundId] : undefined;
+
+  const submitVote = (optionId: string) => {
+    if (!vote || vote.status !== 'active' || votedOptionId) return;
+    socket.emit(
+      'voter:cast',
+      { voterId, optionId },
+      (res: { accepted: boolean; reason?: string }) => {
+        if (res.accepted) {
+          setVotedByRound((prev) => ({ ...prev, [vote.roundId]: optionId }));
+          setFeedback('บันทึกโหวตเรียบร้อย!');
+          if (navigator.vibrate) {
+            navigator.vibrate(20);
+          }
+        } else if (res.reason === 'already_voted') {
+          setVotedByRound((prev) => ({ ...prev, [vote.roundId]: optionId }));
+          setFeedback('คุณโหวตรอบนี้ไปแล้ว');
+        } else {
+          setFeedback('หมดเวลาโหวตแล้ว');
+        }
+      }
+    );
+  };
+
+  if (!state) {
+    return (
+      <div className="min-h-screen bg-[#f1f5f9] text-slate-900 flex flex-col items-center justify-center p-6 text-center">
+        <Waves
+          className="w-12 h-12 text-sky-600 animate-pulse motion-reduce:animate-none mb-4"
+          aria-hidden="true"
+        />
+        <h1 className="font-display text-xl font-bold">กำลังเชื่อมต่อกับเวที...</h1>
+        <p className="text-sm text-slate-600 mt-1">Survive The Mekong — 3 Days Challenge</p>
+      </div>
+    );
+  }
+
+  const { stats, currentCue } = state;
+  const timerPct =
+    vote && vote.durationSec > 0
+      ? Math.max(0, Math.min(100, (vote.remainingSec / vote.durationSec) * 100))
+      : 0;
+
+  return (
+    <div className="min-h-[100dvh] bg-gradient-to-b from-[#e0f2fe] via-[#f1f5f9] to-[#f8fafc] text-slate-900 flex flex-col">
+      {/* Safe-area Header */}
+      <header className="safe-pt px-4 pb-3 border-b border-slate-200 bg-white/90 backdrop-blur-md flex items-center justify-between">
+        <div>
+          <div className="font-display text-[11px] uppercase tracking-[0.2em] text-sky-700 font-bold">
+            SURVIVE THE MEKONG
+          </div>
+          <div className="font-display text-sm font-bold text-slate-900 mt-0.5">
+            {currentCue.day > 0 ? `DAY ${currentCue.day} • ${currentCue.timeLabel}` : 'PRE-SHOW LOBBY'}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs font-mono font-bold bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-full text-slate-800">
+          <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-red-500'}`} />
+          <span>{connected ? 'LIVE' : 'SYNC...'}</span>
+        </div>
+      </header>
+
+      {/* Live Survivor Telemetry Strip */}
+      <div className="grid grid-cols-4 gap-2 px-4 py-2.5 bg-white/70 border-b border-slate-200 text-xs">
+        <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
+          <Heart className="w-4 h-4 text-rose-600 mb-0.5" aria-hidden="true" />
+          <span className="font-mono font-bold tabular-nums text-slate-900">{stats.hp}%</span>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
+          <Droplets className="w-4 h-4 text-sky-600 mb-0.5" aria-hidden="true" />
+          <span className="font-mono font-bold tabular-nums text-slate-900">{stats.water}%</span>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
+          <Utensils className="w-4 h-4 text-amber-600 mb-0.5" aria-hidden="true" />
+          <span className="font-mono font-bold tabular-nums text-slate-900">{stats.hunger}%</span>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
+          <ShieldPlus className="w-4 h-4 text-emerald-600 mb-0.5" aria-hidden="true" />
+          <span className="font-mono font-bold tabular-nums text-slate-900">{stats.health}%</span>
+        </div>
+      </div>
+
+      {/* Main Mobile Workspace */}
+      <main className="flex-1 flex flex-col justify-center px-5 py-6 safe-pb max-w-lg w-full mx-auto">
+        {vote && vote.status === 'active' ? (
+          <div className="space-y-5">
+            <div className="bg-white border border-sky-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-sky-700">
+                  <Radio
+                    className="w-3.5 h-3.5 text-sky-600 animate-pulse motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  เลือกคำตอบของคุณ
+                </span>
+                <span
+                  className={`flex items-center gap-1.5 font-mono font-extrabold text-xl tabular-nums ${
+                    vote.remainingSec <= 5 ? 'text-red-600' : 'text-amber-600'
+                  }`}
+                >
+                  <Clock className="w-5 h-5" aria-hidden="true" />
+                  {vote.remainingSec}s
+                </span>
+              </div>
+              <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-700 ease-linear ${
+                    vote.remainingSec <= 5 ? 'bg-red-500' : 'bg-sky-500'
+                  }`}
+                  style={{ width: `${timerPct}%` }}
+                />
+              </div>
+            </div>
+
+            <h2 className="font-display text-2xl font-bold text-center leading-snug text-slate-900">
+              {vote.question}
+            </h2>
+
+            {votedOptionId ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-emerald-50 border-2 border-emerald-400 rounded-3xl p-8 text-center space-y-3 shadow-md"
+              >
+                <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" aria-hidden="true" />
+                <div className="font-display text-2xl font-bold text-emerald-900">
+                  {feedback || 'บันทึกโหวตเรียบร้อย!'}
+                </div>
+                <p className="text-sm text-emerald-800 leading-relaxed">
+                  ดูผลโหวตแบบเรียลไทม์บนจอกำแพงหน้าเวทีได้เลย
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3.5">
+                {vote.options.map((opt, idx) => {
+                  const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
+                  const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => submitVote(opt.id)}
+                      style={{
+                        backgroundColor: opt.color,
+                        boxShadow: `0 10px 24px ${opt.color}40`,
+                      }}
+                      className="w-full min-h-[84px] text-left rounded-2xl p-4 text-white border-2 border-white/60 transition-[filter,box-shadow] active:brightness-95 active:ring-2 active:ring-slate-900/30 flex items-center gap-4"
+                    >
+                      <div className="w-12 h-12 rounded-xl bg-black/25 border border-white/35 flex flex-col items-center justify-center shrink-0">
+                        <ShapeIcon className="w-5 h-5 fill-current" aria-hidden="true" />
+                        <span className="font-mono text-[10px] font-extrabold leading-none mt-0.5">
+                          {letter}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1 bg-black/20 rounded-xl px-3.5 py-2">
+                        <div className="font-display text-xl font-bold text-white leading-tight">
+                          {opt.label}
+                        </div>
+                        {opt.sublabel && (
+                          <div className="text-xs text-white/95 mt-1 font-medium leading-snug">
+                            {opt.sublabel}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : vote && vote.status === 'locked' ? (
+          <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-5 text-center shadow-md">
+            <div className="font-display text-xs uppercase tracking-[0.2em] text-amber-700 font-bold">
+              สรุปผลโหวตบนเวที
+            </div>
+            <h2 className="font-display text-xl font-bold text-slate-900">{vote.question}</h2>
+            <div className="space-y-3 text-left">
+              {vote.options.map((opt) => {
+                const pct = vote.percentages[opt.id] ?? 0;
+                const isWin = vote.winnerOptionId === opt.id;
+                return (
+                  <div
+                    key={opt.id}
+                    className={`rounded-xl p-3.5 border ${
+                      isWin
+                        ? 'bg-amber-50 border-amber-400'
+                        : 'bg-slate-50 border-slate-200 opacity-70'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold text-sm mb-2">
+                      <span className="flex items-center gap-1.5 text-slate-900">
+                        {isWin && <Trophy className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+                        {opt.label}
+                      </span>
+                      <span className="font-mono font-bold tabular-nums text-sky-700">{pct}%</span>
+                    </div>
+                    <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%`, backgroundColor: opt.color }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {vote.resultMessage && (
+              <p className="text-sm text-amber-900 font-semibold pt-1 leading-relaxed">
+                {vote.resultMessage}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="hud-panel rounded-3xl p-8 text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-sky-100 border border-sky-200 flex items-center justify-center mx-auto">
+              <Waves
+                className="w-8 h-8 text-sky-600 animate-pulse motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="font-display text-xs uppercase tracking-[0.22em] text-sky-700 font-bold">
+              เชื่อมต่อกับเวทีสำเร็จ
+            </div>
+            <h2 className="font-display text-2xl font-bold text-slate-900">
+              รอตัวเลือกถัดไปบนหน้าจอ
+            </h2>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              รับชมการแสดงบนเวทีได้เลยครับ เมื่อถึงช่วงตัดสินใจ
+              ปุ่มโหวตจะเด้งขึ้นมาบนหน้าจอมือถือของคุณโดยอัตโนมัติ
+            </p>
+            <div className="pt-2 inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full tabular-nums">
+              <Users className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+              ผู้ชมออนไลน์ขณะนี้ {state.clients.voters} คน
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};

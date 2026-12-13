@@ -1,0 +1,77 @@
+{
+  "wallWarp": {
+    "corners": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 1
+      },
+      {
+        "x": 0,
+        "y": 1
+      }
+    ],
+    "showGrid": false
+  },
+  "floorWarp": {
+    "corners": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 1
+      },
+      {
+        "x": 0,
+        "y": 1
+      }
+    ],
+    "showGrid": false
+  },
+  "floorRiverLayout": {
+    "leftPercent": 8,
+    "widthPercent": 48,
+    "flowSpeed": 1,
+    "fishHitRadius": 0.085
+  },
+  "cameraCalibration": {
+    "mode": "color",
+    "poseTarget": "both",
+    "targetHex": "#44280d",
+    "tolerance": 55,
+    "sensitivity": 32,
+    "minBlobArea": 28,
+    "mirrorX": true,
+    "corners": [
+      {
+        "x": 0.1,
+        "y": 0.1
+      },
+      {
+        "x": 0.9,
+        "y": 0.1
+      },
+      {
+        "x": 0.9,
+        "y": 0.9
+      },
+      {
+        "x": 0.13450521855136152,
+        "y": 0.9229372533957191
+      }
+    ]
+  }
+}

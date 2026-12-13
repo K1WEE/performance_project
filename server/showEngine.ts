@@ -1,0 +1,412 @@
+import type {
+  AudioTarget,
+  CalibrationConfig,
+  ConnectedClientsInfo,
+  GameStats,
+  NetworkInfo,
+  SceneCue,
+  SfxName,
+  ShowRuntimeState,
+  ShowScript,
+  StatDeltaEvent,
+  VoteRuntimeState,
+} from '../shared/types';
+import { DEFAULT_CALIBRATION, DEFAULT_SHOW_SCRIPT } from '../shared/defaultShow';
+
+export interface ShowEngineCallbacks {
+  onStateChange?: (state: ShowRuntimeState) => void;
+  onVoteUpdate?: (vote: VoteRuntimeState | null) => void;
+  onSfxTrigger?: (sfx: SfxName) => void;
+}
+
+export function clampStat(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+export class ShowEngine {
+  private script: ShowScript;
+  private calibration: CalibrationConfig;
+  private network: NetworkInfo;
+  private currentCueIndex = 0;
+  private stats: GameStats;
+  private lastStatEvent: StatDeltaEvent | null = null;
+  private vote: VoteRuntimeState | null = null;
+  private voterBallots = new Map<string, string>(); // voterId -> optionId
+  private voteTimer: ReturnType<typeof setInterval> | null = null;
+  private fishCaughtCount = 0;
+  private fishCaughtTotal = 0;
+  private blackout = false;
+  private showQrBadge = true;
+  private audioTarget: AudioTarget = 'wall';
+  private masterVolume = 0.85;
+  private clients: ConnectedClientsInfo = {
+    operators: 0,
+    walls: 0,
+    floors: 0,
+    voters: 0,
+  };
+  private callbacks: ShowEngineCallbacks;
+  private eventSeq = 0;
+
+  constructor(options?: {
+    script?: ShowScript;
+    calibration?: CalibrationConfig;
+    network?: NetworkInfo;
+    callbacks?: ShowEngineCallbacks;
+  }) {
+    this.script = structuredClone(options?.script ?? DEFAULT_SHOW_SCRIPT);
+    this.calibration = structuredClone(options?.calibration ?? DEFAULT_CALIBRATION);
+    this.network = options?.network ?? {
+      lanIp: '127.0.0.1',
+      port: 3001,
+      localUrl: 'http://127.0.0.1:3001',
+      publicUrl: '',
+      activeVoteUrl: 'http://127.0.0.1:3001/vote',
+    };
+    this.callbacks = options?.callbacks ?? {};
+    this.stats = { ...this.script.initialStats };
+  }
+
+  public getState(): ShowRuntimeState {
+    const safeIndex = Math.max(0, Math.min(this.currentCueIndex, this.script.cues.length - 1));
+    const currentCue = this.script.cues[safeIndex];
+    return {
+      currentCueIndex: safeIndex,
+      currentCue,
+      stats: { ...this.stats },
+      lastStatEvent: this.lastStatEvent ? { ...this.lastStatEvent } : null,
+      vote: this.vote ? structuredClone(this.vote) : null,
+      fishCaughtCount: this.fishCaughtCount,
+      fishCaughtTotal: this.fishCaughtTotal,
+      blackout: this.blackout,
+      showQrBadge: this.showQrBadge,
+      audioTarget: this.audioTarget,
+      masterVolume: this.masterVolume,
+      clients: { ...this.clients },
+      network: { ...this.network },
+      calibration: structuredClone(this.calibration),
+      script: structuredClone(this.script),
+    };
+  }
+
+  public setClients(clients: ConnectedClientsInfo): void {
+    this.clients = { ...clients };
+    this.emitState();
+  }
+
+  public setNetwork(network: NetworkInfo): void {
+    this.network = { ...network };
+    this.emitState();
+  }
+
+  public setCalibration(calibration: CalibrationConfig): void {
+    this.calibration = structuredClone(calibration);
+    this.emitState();
+  }
+
+  public setScript(script: ShowScript): void {
+    if (!script.cues || script.cues.length === 0) return;
+    this.script = structuredClone(script);
+    if (this.currentCueIndex >= this.script.cues.length) {
+      this.currentCueIndex = this.script.cues.length - 1;
+    }
+    this.emitState();
+  }
+
+  public setBlackout(blackout: boolean): void {
+    this.blackout = blackout;
+    this.emitState();
+  }
+
+  public setShowQrBadge(show: boolean): void {
+    this.showQrBadge = show;
+    this.emitState();
+  }
+
+  public setAudioConfig(audioTarget: AudioTarget, masterVolume?: number): void {
+    this.audioTarget = audioTarget;
+    if (typeof masterVolume === 'number') {
+      this.masterVolume = Math.max(0, Math.min(1, masterVolume));
+    }
+    this.emitState();
+  }
+
+  public resetShow(): void {
+    this.clearVoteTimer();
+    this.currentCueIndex = 0;
+    this.stats = { ...this.script.initialStats };
+    this.lastStatEvent = null;
+    this.vote = null;
+    this.voterBallots.clear();
+    this.fishCaughtCount = 0;
+    this.fishCaughtTotal = 0;
+    this.blackout = false;
+    this.emitState();
+  }
+
+  public goToCueByIndex(index: number, applyEnterDelta = true): SceneCue {
+    const clamped = Math.max(0, Math.min(index, this.script.cues.length - 1));
+    this.clearVoteTimer();
+    this.currentCueIndex = clamped;
+    this.fishCaughtCount = 0;
+    const cue = this.script.cues[clamped];
+
+    // Reset vote state when changing cue
+    this.vote = null;
+    this.voterBallots.clear();
+
+    if (applyEnterDelta && cue.statDeltaOnEnter) {
+      this.applyStatDeltaInternal(cue.statDeltaOnEnter, cue.title);
+    }
+
+    if (cue.audio.sfxOnEnter) {
+      this.callbacks.onSfxTrigger?.(cue.audio.sfxOnEnter);
+    }
+
+    // If the cue is a vote cue, initialize an idle vote ready for Operator to press Start
+    if (cue.voteConfig && cue.voteConfig.options.length > 0) {
+      this.vote = this.buildVoteRuntime(cue, 'idle');
+    }
+
+    this.emitState();
+    return cue;
+  }
+
+  public goToCueById(cueId: string, applyEnterDelta = true): SceneCue | null {
+    const idx = this.script.cues.findIndex((c) => c.id === cueId);
+    if (idx === -1) return null;
+    return this.goToCueByIndex(idx, applyEnterDelta);
+  }
+
+  public nextCue(): SceneCue {
+    const nextIdx = Math.min(this.currentCueIndex + 1, this.script.cues.length - 1);
+    return this.goToCueByIndex(nextIdx, true);
+  }
+
+  public prevCue(): SceneCue {
+    const prevIdx = Math.max(this.currentCueIndex - 1, 0);
+    return this.goToCueByIndex(prevIdx, false);
+  }
+
+  public adjustStats(delta: Partial<GameStats>, label?: string): GameStats {
+    this.applyStatDeltaInternal(delta, label);
+    this.emitState();
+    return { ...this.stats };
+  }
+
+  public setStats(nextStats: Partial<GameStats>): GameStats {
+    this.stats = {
+      hp: nextStats.hp !== undefined ? clampStat(nextStats.hp) : this.stats.hp,
+      water: nextStats.water !== undefined ? clampStat(nextStats.water) : this.stats.water,
+      hunger: nextStats.hunger !== undefined ? clampStat(nextStats.hunger) : this.stats.hunger,
+      health: nextStats.health !== undefined ? clampStat(nextStats.health) : this.stats.health,
+      arsenic: nextStats.arsenic !== undefined ? clampStat(nextStats.arsenic) : this.stats.arsenic,
+    };
+    this.emitState();
+    return { ...this.stats };
+  }
+
+  public startVote(cueId?: string): VoteRuntimeState | null {
+    const cue = cueId
+      ? this.script.cues.find((c) => c.id === cueId) ?? this.script.cues[this.currentCueIndex]
+      : this.script.cues[this.currentCueIndex];
+
+    if (!cue?.voteConfig || cue.voteConfig.options.length === 0) {
+      return null;
+    }
+
+    this.clearVoteTimer();
+    this.voterBallots.clear();
+    this.vote = this.buildVoteRuntime(cue, 'active');
+
+    this.callbacks.onSfxTrigger?.('vote_start');
+    this.emitState();
+
+    this.voteTimer = setInterval(() => {
+      if (!this.vote || this.vote.status !== 'active') {
+        this.clearVoteTimer();
+        return;
+      }
+
+      this.vote.remainingSec = Math.max(0, this.vote.remainingSec - 1);
+      if (this.vote.remainingSec > 0 && this.vote.remainingSec <= 5) {
+        this.callbacks.onSfxTrigger?.('vote_tick');
+      }
+
+      if (this.vote.remainingSec <= 0) {
+        this.lockVote();
+      } else {
+        this.callbacks.onVoteUpdate?.(structuredClone(this.vote));
+      }
+    }, 1000);
+
+    return structuredClone(this.vote);
+  }
+
+  /**
+   * Records a Kahoot-style vote: strictly 1 vote per voterId per round.
+   * Returns { accepted: boolean, reason?: string }.
+   */
+  public castVote(voterId: string, optionId: string): { accepted: boolean; reason?: string } {
+    if (!this.vote || this.vote.status !== 'active') {
+      return { accepted: false, reason: 'vote_not_active' };
+    }
+    const cleanVoterId = voterId.trim();
+    if (!cleanVoterId) {
+      return { accepted: false, reason: 'invalid_voter' };
+    }
+    if (this.voterBallots.has(cleanVoterId)) {
+      return { accepted: false, reason: 'already_voted' };
+    }
+    const validOption = this.vote.options.some((o) => o.id === optionId);
+    if (!validOption) {
+      return { accepted: false, reason: 'invalid_option' };
+    }
+
+    this.voterBallots.set(cleanVoterId, optionId);
+    this.recomputeVoteTallies();
+    this.callbacks.onVoteUpdate?.(structuredClone(this.vote));
+    return { accepted: true };
+  }
+
+  public lockVote(overrideOptionId?: string): VoteRuntimeState | null {
+    if (!this.vote) return null;
+    this.clearVoteTimer();
+
+    // Determine winner: override > highest votes > first option (deterministic tie-break)
+    let winner = overrideOptionId
+      ? this.vote.options.find((o) => o.id === overrideOptionId)
+      : undefined;
+
+    if (!winner) {
+      let bestCount = -1;
+      for (const opt of this.vote.options) {
+        const count = this.vote.counts[opt.id] ?? 0;
+        if (count > bestCount) {
+          bestCount = count;
+          winner = opt;
+        }
+      }
+    }
+
+    this.vote.status = 'locked';
+    this.vote.remainingSec = 0;
+
+    if (winner) {
+      this.vote.winnerOptionId = winner.id;
+      this.vote.resultMessage = winner.resultMessage ?? `ผลโหวตเลือก: ${winner.label}`;
+      if (winner.statDelta && Object.keys(winner.statDelta).length > 0) {
+        this.applyStatDeltaInternal(winner.statDelta, winner.label);
+      }
+    }
+
+    this.callbacks.onSfxTrigger?.('vote_lock');
+    this.emitState();
+    return structuredClone(this.vote);
+  }
+
+  public resetVote(): void {
+    this.clearVoteTimer();
+    this.voterBallots.clear();
+    const cue = this.script.cues[this.currentCueIndex];
+    if (cue?.voteConfig) {
+      this.vote = this.buildVoteRuntime(cue, 'idle');
+    } else {
+      this.vote = null;
+    }
+    this.emitState();
+  }
+
+  public handleFishCaught(sourceLabel = 'จับปลาสำเร็จ!'): void {
+    const cue = this.script.cues[this.currentCueIndex];
+    this.fishCaughtCount += 1;
+    this.fishCaughtTotal += 1;
+
+    const reward = cue?.floorSettings.fishRewardDelta ?? { hunger: 15, hp: 5 };
+    if (Object.keys(reward).length > 0) {
+      this.applyStatDeltaInternal(reward, `${sourceLabel} (#${this.fishCaughtCount})`);
+    }
+    this.callbacks.onSfxTrigger?.('catch');
+    this.emitState();
+  }
+
+  public destroy(): void {
+    this.clearVoteTimer();
+  }
+
+  private buildVoteRuntime(cue: SceneCue, status: 'idle' | 'active'): VoteRuntimeState {
+    const cfg = cue.voteConfig!;
+    const counts: Record<string, number> = {};
+    const percentages: Record<string, number> = {};
+    for (const opt of cfg.options) {
+      counts[opt.id] = 0;
+      percentages[opt.id] = 0;
+    }
+    return {
+      roundId: `${cue.id}-${Date.now()}-${++this.eventSeq}`,
+      cueId: cue.id,
+      status,
+      question: cfg.question,
+      options: structuredClone(cfg.options),
+      counts,
+      percentages,
+      totalVotes: 0,
+      durationSec: Math.max(5, cfg.durationSec || 20),
+      remainingSec: Math.max(5, cfg.durationSec || 20),
+    };
+  }
+
+  private recomputeVoteTallies(): void {
+    if (!this.vote) return;
+    const counts: Record<string, number> = {};
+    for (const opt of this.vote.options) {
+      counts[opt.id] = 0;
+    }
+    for (const optId of this.voterBallots.values()) {
+      if (counts[optId] !== undefined) {
+        counts[optId] += 1;
+      }
+    }
+    const total = this.voterBallots.size;
+    const percentages: Record<string, number> = {};
+    for (const opt of this.vote.options) {
+      percentages[opt.id] = total > 0 ? Math.round((counts[opt.id] / total) * 100) : 0;
+    }
+    this.vote.counts = counts;
+    this.vote.percentages = percentages;
+    this.vote.totalVotes = total;
+  }
+
+  private applyStatDeltaInternal(delta: Partial<GameStats>, label?: string): void {
+    const applied: Partial<GameStats> = {};
+    const keys: Array<keyof GameStats> = ['hp', 'water', 'hunger', 'health', 'arsenic'];
+    for (const key of keys) {
+      const diff = delta[key];
+      if (typeof diff === 'number' && diff !== 0) {
+        this.stats[key] = clampStat(this.stats[key] + diff);
+        applied[key] = diff;
+      }
+    }
+
+    if (Object.keys(applied).length > 0) {
+      this.lastStatEvent = {
+        id: `stat-${Date.now()}-${++this.eventSeq}`,
+        delta: applied,
+        label,
+        timestamp: Date.now(),
+      };
+    }
+  }
+
+  private clearVoteTimer(): void {
+    if (this.voteTimer) {
+      clearInterval(this.voteTimer);
+      this.voteTimer = null;
+    }
+  }
+
+  private emitState(): void {
+    this.callbacks.onStateChange?.(this.getState());
+  }
+}

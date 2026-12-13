@@ -1,0 +1,355 @@
+import express from 'express';
+import http from 'http';
+import os from 'os';
+import path from 'path';
+import fs from 'fs';
+import cors from 'cors';
+import multer from 'multer';
+import { Server as SocketIOServer } from 'socket.io';
+import type {
+  AudioTarget,
+  CalibrationConfig,
+  GameStats,
+  NetworkInfo,
+  SfxName,
+  ShowScript,
+  TrackingPointer,
+} from '../shared/types';
+import { ShowEngine } from './showEngine';
+import {
+  deleteMediaAsset,
+  getMediaDir,
+  listMediaAssets,
+  loadCalibration,
+  loadPublicUrl,
+  loadShowScript,
+  resetShowScript,
+  saveCalibration,
+  savePublicUrl,
+  saveShowScript,
+} from './storage';
+
+const PORT = Number(process.env.PORT ?? 3001);
+const CLIENT_DIST_DIR = path.resolve(process.cwd(), 'dist/client');
+
+function detectLanIp(): string {
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    for (const iface of interfaces[name] ?? []) {
+      if (iface.family === 'IPv4' && !iface.internal) {
+        return iface.address;
+      }
+    }
+  }
+  return '127.0.0.1';
+}
+
+function buildNetworkInfo(publicUrl: string): NetworkInfo {
+  const lanIp = detectLanIp();
+  const isProd = fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'));
+  const displayPort = isProd ? PORT : 5173;
+  const localUrl = `http://${lanIp}:${displayPort}`;
+  const cleanPublic = publicUrl.trim().replace(/\/+$/, '');
+  const baseForVote = cleanPublic || localUrl;
+  return {
+    lanIp,
+    port: displayPort,
+    localUrl,
+    publicUrl: cleanPublic,
+    activeVoteUrl: `${baseForVote}/vote`,
+  };
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+
+const server = http.createServer(app);
+const io = new SocketIOServer(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+// Load persistent configuration
+const initialScript = loadShowScript();
+const initialCalibration = loadCalibration();
+let currentPublicUrl = loadPublicUrl();
+
+const engine = new ShowEngine({
+  script: initialScript,
+  calibration: initialCalibration,
+  network: buildNetworkInfo(currentPublicUrl),
+  callbacks: {
+    onStateChange: (state) => {
+      io.emit('state:sync', state);
+    },
+    onVoteUpdate: (vote) => {
+      io.emit('vote:update', vote);
+    },
+    onSfxTrigger: (sfx) => {
+      io.emit('audio:sfx', { sfx, timestamp: Date.now() });
+    },
+  },
+});
+
+// Track connected client roles
+type ClientRole = 'operator' | 'wall' | 'floor' | 'voter' | 'unknown';
+const socketRoles = new Map<string, ClientRole>();
+
+function broadcastClientCounts(): void {
+  const counts = { operators: 0, walls: 0, floors: 0, voters: 0 };
+  for (const role of socketRoles.values()) {
+    if (role === 'operator') counts.operators += 1;
+    else if (role === 'wall') counts.walls += 1;
+    else if (role === 'floor') counts.floors += 1;
+    else if (role === 'voter') counts.voters += 1;
+  }
+  engine.setClients(counts);
+}
+
+// Media upload storage
+const uploadStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, getMediaDir()),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const base = path
+      .basename(file.originalname, ext)
+      .replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_')
+      .slice(0, 60);
+    cb(null, `${Date.now()}_${base || 'asset'}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage: uploadStorage,
+  limits: { fileSize: 250 * 1024 * 1024 }, // Up to 250MB for HD stage videos
+});
+
+// Static media route
+app.use('/media', express.static(getMediaDir()));
+
+// REST APIs
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, uptimeSec: Math.round(process.uptime()) });
+});
+
+app.get('/api/state', (_req, res) => {
+  res.json(engine.getState());
+});
+
+app.get('/api/network-info', (_req, res) => {
+  res.json(buildNetworkInfo(currentPublicUrl));
+});
+
+app.put('/api/network-info', (req, res) => {
+  const publicUrl = typeof req.body?.publicUrl === 'string' ? req.body.publicUrl : '';
+  currentPublicUrl = publicUrl.trim();
+  savePublicUrl(currentPublicUrl);
+  const info = buildNetworkInfo(currentPublicUrl);
+  engine.setNetwork(info);
+  res.json(info);
+});
+
+app.get('/api/script', (_req, res) => {
+  res.json(engine.getState().script);
+});
+
+app.put('/api/script', (req, res) => {
+  const script = req.body as ShowScript;
+  if (!script || !Array.isArray(script.cues) || script.cues.length === 0) {
+    res.status(400).json({ error: 'Invalid script payload' });
+    return;
+  }
+  saveShowScript(script);
+  engine.setScript(script);
+  res.json(engine.getState().script);
+});
+
+app.post('/api/script/reset', (_req, res) => {
+  const fresh = resetShowScript();
+  engine.setScript(fresh);
+  engine.resetShow();
+  res.json(fresh);
+});
+
+app.get('/api/calibration', (_req, res) => {
+  res.json(engine.getState().calibration);
+});
+
+app.put('/api/calibration', (req, res) => {
+  const config = req.body as CalibrationConfig;
+  if (!config || !config.wallWarp || !config.floorWarp) {
+    res.status(400).json({ error: 'Invalid calibration payload' });
+    return;
+  }
+  saveCalibration(config);
+  engine.setCalibration(config);
+  res.json(config);
+});
+
+app.get('/api/media', (_req, res) => {
+  res.json(listMediaAssets());
+});
+
+app.post('/api/media/upload', upload.single('file'), (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'No file uploaded' });
+    return;
+  }
+  res.json({
+    filename: req.file.filename,
+    url: `/media/${encodeURIComponent(req.file.filename)}`,
+    size: req.file.size,
+  });
+});
+
+app.delete('/api/media/:filename', (req, res) => {
+  const removed = deleteMediaAsset(req.params.filename);
+  res.json({ removed });
+});
+
+// Serve built client in production mode
+if (fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'))) {
+  app.use(express.static(CLIENT_DIST_DIR));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
+  });
+}
+
+// Socket.IO realtime coordination
+io.on('connection', (socket) => {
+  socketRoles.set(socket.id, 'unknown');
+  socket.emit('state:sync', engine.getState());
+
+  socket.on('client:register', (payload: { role?: ClientRole }) => {
+    const role = payload?.role ?? 'unknown';
+    socketRoles.set(socket.id, role);
+    broadcastClientCounts();
+  });
+
+  // Operator Show Controls
+  socket.on('operator:goToCue', (payload: { index?: number; cueId?: string; applyEnterDelta?: boolean }) => {
+    if (typeof payload?.cueId === 'string') {
+      engine.goToCueById(payload.cueId, payload.applyEnterDelta ?? true);
+    } else if (typeof payload?.index === 'number') {
+      engine.goToCueByIndex(payload.index, payload.applyEnterDelta ?? true);
+    }
+  });
+
+  socket.on('operator:nextCue', () => engine.nextCue());
+  socket.on('operator:prevCue', () => engine.prevCue());
+  socket.on('operator:resetShow', () => engine.resetShow());
+
+  socket.on('operator:adjustStats', (payload: { delta: Partial<GameStats>; label?: string }) => {
+    if (payload?.delta) {
+      engine.adjustStats(payload.delta, payload.label);
+    }
+  });
+
+  socket.on('operator:setStats', (payload: { stats: Partial<GameStats> }) => {
+    if (payload?.stats) {
+      engine.setStats(payload.stats);
+    }
+  });
+
+  socket.on('operator:setBlackout', (payload: { blackout: boolean }) => {
+    engine.setBlackout(Boolean(payload?.blackout));
+  });
+
+  socket.on('operator:setShowQrBadge', (payload: { show: boolean }) => {
+    engine.setShowQrBadge(Boolean(payload?.show));
+  });
+
+  socket.on('operator:setAudioConfig', (payload: { audioTarget: AudioTarget; masterVolume?: number }) => {
+    if (payload?.audioTarget) {
+      engine.setAudioConfig(payload.audioTarget, payload.masterVolume);
+    }
+  });
+
+  socket.on('operator:playSfx', (payload: { sfx: SfxName }) => {
+    if (payload?.sfx) {
+      io.emit('audio:sfx', { sfx: payload.sfx, timestamp: Date.now() });
+    }
+  });
+
+  // Kahoot Vote Controls
+  socket.on('operator:startVote', (payload?: { cueId?: string }) => {
+    engine.startVote(payload?.cueId);
+  });
+
+  socket.on('operator:lockVote', (payload?: { overrideOptionId?: string }) => {
+    engine.lockVote(payload?.overrideOptionId);
+  });
+
+  socket.on('operator:resetVote', () => {
+    engine.resetVote();
+  });
+
+  // Audience Voting
+  socket.on(
+    'voter:cast',
+    (
+      payload: { voterId: string; optionId: string },
+      ack?: (res: { accepted: boolean; reason?: string }) => void
+    ) => {
+      const res = engine.castVote(payload?.voterId ?? '', payload?.optionId ?? '');
+      if (typeof ack === 'function') {
+        ack(res);
+      }
+    }
+  );
+
+  // Real-time Floor Tracking Pointers (Camera 4-mode or Manual Mini-Map)
+  socket.on('floor:pointers', (payload: { pointers: TrackingPointer[]; triggerCatch?: boolean }) => {
+    io.emit('floor:pointers', {
+      pointers: Array.isArray(payload?.pointers) ? payload.pointers : [],
+      triggerCatch: Boolean(payload?.triggerCatch),
+      timestamp: Date.now(),
+    });
+  });
+
+  // Manual immediate catch trigger from Operator
+  socket.on('operator:manualCatch', (payload?: { x?: number; y?: number }) => {
+    io.emit('floor:forceCatch', {
+      x: typeof payload?.x === 'number' ? payload.x : 0.32,
+      y: typeof payload?.y === 'number' ? payload.y : 0.5,
+      timestamp: Date.now(),
+    });
+  });
+
+  // Floor reports a fish caught!
+  socket.on('floor:fishCaught', (payload?: { x?: number; y?: number; source?: string }) => {
+    engine.handleFishCaught(payload?.source === 'manual' ? 'จับปลาสำเร็จ!' : 'จับปลาได้จากพื้นเวที!');
+    io.emit('wall:fishCaughtEffect', {
+      x: payload?.x ?? 0.5,
+      y: payload?.y ?? 0.5,
+      count: engine.getState().fishCaughtCount,
+      timestamp: Date.now(),
+    });
+  });
+
+  // Calibration live sync
+  socket.on('operator:updateCalibration', (config: CalibrationConfig) => {
+    if (config && config.wallWarp && config.floorWarp) {
+      saveCalibration(config);
+      engine.setCalibration(config);
+    }
+  });
+
+  socket.on('disconnect', () => {
+    socketRoles.delete(socket.id);
+    broadcastClientCounts();
+  });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const info = buildNetworkInfo(currentPublicUrl);
+  console.log(`\n=============================================================`);
+  console.log(`  SURVIVE THE MEKONG — STAGE SERVER RUNNING`);
+  console.log(`  Local API/Socket : http://localhost:${PORT}`);
+  console.log(`  LAN Network      : ${info.localUrl}`);
+  console.log(`  Active Vote URL  : ${info.activeVoteUrl}`);
+  console.log(`=============================================================\n`);
+});
