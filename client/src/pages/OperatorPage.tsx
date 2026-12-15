@@ -22,6 +22,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  ScanFace,
   Sliders,
   Square,
   Trash2,
@@ -34,6 +35,7 @@ import type {
   AudioTarget,
   CalibrationConfig,
   CueMode,
+  FollowPersonUpdate,
   GameStats,
   MediaAsset,
   Point,
@@ -44,10 +46,19 @@ import type {
   TrackingMode,
 } from '@shared/types';
 import { IDENTITY_CORNERS } from '@shared/homography';
+import { PersonTracker } from '@shared/personTracker';
+import { FOLLOW_PLACEHOLDER_COLORS } from '@shared/follow';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { StageCameraTracker } from '../lib/cameraTracker';
+import { drawDetections, drawTag } from '../lib/drawDetections';
 import { CueEditorModal } from '../components/CueEditorModal';
+import { FollowControlPanel } from '../components/FollowControlPanel';
+import {
+  CameraDetectionSummary,
+  EMPTY_DETECTION_SUMMARY,
+  type DetectionSummary,
+} from '../components/CameraDetectionSummary';
 
 type RightTab = 'network' | 'camera' | 'warp';
 
@@ -64,6 +75,7 @@ const MODE_BADGE: Record<CueMode, string> = {
   story: 'bg-indigo-100 text-indigo-800 border-indigo-300',
   vote: 'bg-amber-100 text-amber-900 border-amber-300',
   fishing: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  follow: 'bg-violet-100 text-violet-900 border-violet-300',
   ending: 'bg-rose-100 text-rose-900 border-rose-300',
 };
 
@@ -114,6 +126,11 @@ export const OperatorPage: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
   const trackerRef = useRef<StageCameraTracker | null>(null);
+  // Follow mode: stable person identities + arrival-order object assignment
+  const personTrackerRef = useRef(new PersonTracker());
+  const followCueIdRef = useRef<string | null>(null);
+  const resetFollowOrderRef = useRef(false);
+  const detectionSummaryRef = useRef<DetectionSummary>(EMPTY_DETECTION_SUMMARY);
   const streamRef = useRef<MediaStream | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -188,6 +205,12 @@ export const OperatorPage: React.FC = () => {
     setTrackerStatus(`กำลังเตรียมโหมด ${mode}...`);
     void trackerRef.current.ensureModelReady(mode).then((msg) => setTrackerStatus(msg));
   }, [cameraActive, state?.calibration.cameraCalibration.mode]);
+
+  const detectFacesOn = Boolean(state?.calibration.cameraCalibration.detectFaces);
+  useEffect(() => {
+    if (!cameraActive || !detectFacesOn || !trackerRef.current) return;
+    void trackerRef.current.ensureFaceReady();
+  }, [cameraActive, detectFacesOn]);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -297,24 +320,55 @@ export const OperatorPage: React.FC = () => {
               ctx.fillText(labels[idx], px, py);
             });
 
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.9)';
-            for (const kp of result.skeletonPoints) {
-              ctx.beginPath();
-              ctx.arc(kp.x * cw, kp.y * ch, 3, 0, Math.PI * 2);
-              ctx.fill();
-            }
+            drawDetections(ctx, result, cw, ch);
+            detectionSummaryRef.current = {
+              at: Date.now(),
+              mode: cal.mode,
+              bodies: result.bodies.length,
+              faces: result.faces.length,
+              facesEnabled: Boolean(cal.detectFaces),
+              faceStatus: tracker.getFaceStatus(),
+              pointerLabels: result.debugPoints.map((dp) => dp.label),
+            };
 
-            for (const dp of result.debugPoints) {
-              const px = dp.camX * cw;
-              const py = dp.camY * ch;
-              ctx.strokeStyle = '#10b981';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.arc(px, py, 12, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.fillStyle = '#10b981';
-              ctx.font = 'bold 11px "JetBrains Mono", monospace';
-              ctx.fillText(dp.label, px + 14, py - 8);
+            // FOLLOW MODE: keep people identities across frames, assign objects by arrival order
+            const liveCue = stateRef.current?.currentCue;
+            const followObjects = liveCue?.mode === 'follow' ? liveCue.followConfig?.objects ?? [] : null;
+            if (liveCue && followObjects) {
+              if (followCueIdRef.current !== liveCue.id || resetFollowOrderRef.current) {
+                personTrackerRef.current.reset();
+                followCueIdRef.current = liveCue.id;
+                resetFollowOrderRef.current = false;
+              }
+              const tracked = personTrackerRef.current.update(result.people, now, followObjects.length);
+              const people: FollowPersonUpdate[] = [];
+              for (const person of tracked) {
+                const obj = person.slot !== null ? followObjects[person.slot] : undefined;
+                if (obj) {
+                  people.push({ objectId: obj.id, trackId: person.trackId, x: person.x, y: person.y });
+                }
+                const px = person.camX * cw;
+                const py = person.camY * ch;
+                ctx.fillStyle = obj
+                  ? FOLLOW_PLACEHOLDER_COLORS[person.slot! % FOLLOW_PLACEHOLDER_COLORS.length]
+                  : '#94a3b8';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(px, py, 9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                drawTag(
+                  ctx,
+                  obj ? `Object ${person.slot! + 1}: ${obj.label}` : 'ไม่มี Object ว่าง',
+                  px + 12,
+                  py - 4,
+                  obj ? FOLLOW_PLACEHOLDER_COLORS[person.slot! % FOLLOW_PLACEHOLDER_COLORS.length] : '#64748b'
+                );
+              }
+              socket.volatile.emit('follow:people', { people });
+            } else {
+              followCueIdRef.current = null;
             }
             ctx.restore();
 
@@ -537,6 +591,17 @@ export const OperatorPage: React.FC = () => {
     }, 180);
 
     dragSessionRef.current = session;
+  };
+
+  /** Move a cue so it lands in insertion gap `slot` (0 = before first, length = after last). */
+  const moveCueToSlot = (from: number, slot: number) => {
+    if (!state) return;
+    const to = slot > from ? slot - 1 : slot;
+    if (to === from || to < 0 || to >= state.script.cues.length) return;
+    const next = [...state.script.cues];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    void saveScript(next);
   };
 
   const handleUploadMedia = async (file: File): Promise<MediaAsset | null> => {
@@ -842,14 +907,23 @@ export const OperatorPage: React.FC = () => {
                   }}
                   role="button"
                   tabIndex={0}
-                  title="คลิกเพื่อเลือกฉาก หรือกดค้างแล้วลากเพื่อเปลี่ยนลำดับ"
+                  title="คลิกเพื่อเลือกฉาก หรือกดค้างแล้วลากเพื่อเปลี่ยนลำดับ (หรือ Alt + ↑/↓)"
                   onPointerDown={(e) => handleCuePointerDown(e, cue)}
                   onClick={() => {
                     if (suppressNextClickRef.current) return;
                     socket.emit('operator:goToCue', { cueId: cue.id });
                   }}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter') socket.emit('operator:goToCue', { cueId: cue.id });
+                    if (e.altKey && e.key === 'ArrowUp' && scriptIdx > 0) {
+                      e.preventDefault();
+                      moveCueToSlot(scriptIdx, scriptIdx - 1);
+                    }
+                    if (e.altKey && e.key === 'ArrowDown' && scriptIdx !== -1) {
+                      e.preventDefault();
+                      moveCueToSlot(scriptIdx, scriptIdx + 2);
+                    }
                   }}
                   className={`rounded-xl p-3 border-2 transition-[transform,box-shadow,border-color,background-color] duration-150 select-none ${
                     isDragging
@@ -996,9 +1070,9 @@ export const OperatorPage: React.FC = () => {
                       >
                         <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
                           <span className="font-bold text-slate-900 flex items-center gap-2 min-w-0">
-                            {opt.imageUrl && (
+                            {(opt.imageSrc || opt.imageUrl) && (
                               <img
-                                src={opt.imageUrl}
+                                src={opt.imageSrc || opt.imageUrl}
                                 alt={opt.label}
                                 className="w-8 h-8 rounded-md object-contain bg-slate-50 border border-slate-200 shrink-0"
                               />
@@ -1041,6 +1115,27 @@ export const OperatorPage: React.FC = () => {
               </div>
             )}
           </div>
+
+          {currentCue.mode === 'follow' && (
+            <FollowControlPanel
+              cue={currentCue}
+              visibility={state.followVisibility}
+              cameraActive={cameraActive}
+              trackingMode={calibration.cameraCalibration.mode}
+              onSetVisible={(visible, objectId) =>
+                socket.emit('operator:setFollowVisible', { visible, objectId })
+              }
+              onResetOrder={() => {
+                resetFollowOrderRef.current = true;
+              }}
+              onSwitchTrackingMode={(mode) =>
+                updateCalibration((c) => {
+                  c.cameraCalibration.mode = mode;
+                  return c;
+                })
+              }
+            />
+          )}
 
           {/* Interactive Floor Mini-Map (Manual Override) */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
@@ -1273,9 +1368,52 @@ export const OperatorPage: React.FC = () => {
                   )}
                 </div>
 
+                <CameraDetectionSummary summaryRef={detectionSummaryRef} cameraActive={cameraActive} />
+
                 <div className="text-[11px] font-mono font-semibold bg-sky-50 border border-sky-200 px-3 py-2 rounded-lg text-sky-900">
                   {trackerStatus}
                 </div>
+
+                <button
+                  role="switch"
+                  aria-checked={Boolean(calibration.cameraCalibration.detectFaces)}
+                  onClick={() =>
+                    updateCalibration((c) => {
+                      c.cameraCalibration.detectFaces = !c.cameraCalibration.detectFaces;
+                      return c;
+                    })
+                  }
+                  className={`w-full flex items-center gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
+                    calibration.cameraCalibration.detectFaces
+                      ? 'bg-rose-50 border-rose-400'
+                      : 'bg-slate-50 border-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  <ScanFace
+                    className={`w-5 h-5 shrink-0 ${
+                      calibration.cameraCalibration.detectFaces ? 'text-rose-600' : 'text-slate-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xs font-bold text-slate-900">ตรวจจับใบหน้า (Face Detection)</span>
+                    <span className="block text-[11px] text-slate-600">
+                      ตีกรอบใบหน้าบนภาพกล้อง — ใช้ได้กับทุกโหมด (ไม่วิเคราะห์อารมณ์)
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${
+                      calibration.cameraCalibration.detectFaces ? 'bg-rose-500' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-[left] ${
+                        calibration.cameraCalibration.detectFaces ? 'left-[18px]' : 'left-0.5'
+                      }`}
+                    />
+                  </span>
+                </button>
 
                 <div>
                   <div className="font-display text-xs text-slate-700 font-bold uppercase tracking-wider mb-2">
@@ -1755,6 +1893,17 @@ export const OperatorPage: React.FC = () => {
           onUploadMedia={handleUploadMedia}
           onSave={(updated) => {
             const nextCues = state.script.cues.map((c, i) => (i === editingCueIndex ? updated : c));
+            void saveScript(nextCues);
+            setEditingCueIndex(null);
+          }}
+          onApplyBoxStylesToAll={(updated, styles) => {
+            const ok = window.confirm(
+              `ใช้หน้าตากล่อง/หลอดค่าของฉากนี้กับทั้ง ${state.script.cues.length} ฉาก?\n(การแต่งกล่องเดิมของฉากอื่นจะถูกแทนที่ และจะบันทึกฉากนี้ด้วย)`
+            );
+            if (!ok) return;
+            const nextCues = state.script.cues.map((c, i) =>
+              i === editingCueIndex ? updated : { ...c, boxStyles: styles ? structuredClone(styles) : undefined }
+            );
             void saveScript(nextCues);
             setEditingCueIndex(null);
           }}

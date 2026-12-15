@@ -39,39 +39,40 @@
         "y": 1
       }
     ],
-    "showGrid": false
+    "showGrid": true
   },
   "floorRiverLayout": {
-    "leftPercent": 14,
-    "widthPercent": 43,
-    "flowSpeed": 1.8,
+    "leftPercent": 11,
+    "widthPercent": 48,
+    "flowSpeed": 1,
     "fishHitRadius": 0.085
   },
   "cameraCalibration": {
-    "mode": "ml5",
-    "poseTarget": "both",
+    "mode": "mediapipe",
+    "poseTarget": "feet",
     "targetHex": "#44280d",
-    "tolerance": 55,
+    "tolerance": 46,
     "sensitivity": 32,
     "minBlobArea": 28,
     "mirrorX": true,
     "corners": [
       {
-        "x": 0.11712040802260666,
-        "y": 0.13104494769513736
+        "x": 0.01897493222579401,
+        "y": 0
       },
       {
-        "x": 0.9,
-        "y": 0.1
+        "x": 0.9933947935787012,
+        "y": 0.009275838161317796
       },
       {
-        "x": 0.9,
-        "y": 0.9
+        "x": 0.9975178677452157,
+        "y": 0.9878119192226376
       },
       {
-        "x": 0.13450521855136152,
-        "y": 0.9229372533957191
+        "x": 0.05333388361341415,
+        "y": 0.9951500226516468
       }
-    ]
+    ],
+    "detectFaces": false
   }
 }

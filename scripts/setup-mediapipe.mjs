@@ -11,6 +11,9 @@ const WASM_DEST = path.join(DEST_DIR, 'wasm');
 const MODEL_DEST = path.join(DEST_DIR, 'pose_landmarker_lite.task');
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const FACE_MODEL_DEST = path.join(DEST_DIR, 'blaze_face_short_range.tflite');
+const FACE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -72,6 +75,15 @@ async function main() {
     await downloadFile(MODEL_URL, MODEL_DEST);
     const sizeMb = (fs.statSync(MODEL_DEST).size / (1024 * 1024)).toFixed(2);
     console.log(`[setup:mediapipe] Saved offline model (${sizeMb} MB) to ${MODEL_DEST}`);
+  }
+
+  if (fs.existsSync(FACE_MODEL_DEST) && fs.statSync(FACE_MODEL_DEST).size > 50_000) {
+    console.log('[setup:mediapipe] blaze_face_short_range.tflite already exists locally.');
+  } else {
+    console.log('[setup:mediapipe] Downloading blaze_face_short_range.tflite (face detection)...');
+    await downloadFile(FACE_MODEL_URL, FACE_MODEL_DEST);
+    const sizeKb = (fs.statSync(FACE_MODEL_DEST).size / 1024).toFixed(0);
+    console.log(`[setup:mediapipe] Saved face model (${sizeKb} KB) to ${FACE_MODEL_DEST}`);
   }
 
   fs.mkdirSync(ML5_DIR, { recursive: true });

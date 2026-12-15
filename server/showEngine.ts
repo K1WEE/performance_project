@@ -40,6 +40,7 @@ export class ShowEngine {
   private showQrBadge = true;
   private audioTarget: AudioTarget = 'wall';
   private masterVolume = 0.85;
+  private followVisibility: Record<string, boolean> = {};
   private clients: ConnectedClientsInfo = {
     operators: 0,
     walls: 0,
@@ -83,6 +84,7 @@ export class ShowEngine {
       showQrBadge: this.showQrBadge,
       audioTarget: this.audioTarget,
       masterVolume: this.masterVolume,
+      followVisibility: { ...this.followVisibility },
       clients: { ...this.clients },
       network: { ...this.network },
       calibration: structuredClone(this.calibration),
@@ -107,15 +109,13 @@ export class ShowEngine {
 
   public setScript(script: ShowScript): void {
     if (!script.cues || script.cues.length === 0) return;
-    const prevCueId = this.script.cues[this.currentCueIndex]?.id;
+    const liveCueId = this.script.cues[this.currentCueIndex]?.id;
     this.script = structuredClone(script);
-    if (prevCueId) {
-      const nextIndex = this.script.cues.findIndex((c) => c.id === prevCueId);
-      if (nextIndex !== -1) {
-        this.currentCueIndex = nextIndex;
-      }
-    }
-    if (this.currentCueIndex >= this.script.cues.length) {
+    // Keep the live cue on stage when cues are reordered (or others are added/removed)
+    const liveCueNewIndex = liveCueId ? this.script.cues.findIndex((c) => c.id === liveCueId) : -1;
+    if (liveCueNewIndex >= 0) {
+      this.currentCueIndex = liveCueNewIndex;
+    } else if (this.currentCueIndex >= this.script.cues.length) {
       this.currentCueIndex = this.script.cues.length - 1;
     }
     const currentCue = this.script.cues[this.currentCueIndex];
@@ -165,6 +165,7 @@ export class ShowEngine {
     this.fishCaughtCount = 0;
     this.fishCaughtTotal = 0;
     this.blackout = false;
+    this.followVisibility = {};
     this.emitState();
   }
 
@@ -173,6 +174,7 @@ export class ShowEngine {
     this.clearVoteTimer();
     this.currentCueIndex = clamped;
     this.fishCaughtCount = 0;
+    this.followVisibility = {};
     const cue = this.script.cues[clamped];
 
     // Reset vote state when changing cue
@@ -210,6 +212,17 @@ export class ShowEngine {
   public prevCue(): SceneCue {
     const prevIdx = Math.max(this.currentCueIndex - 1, 0);
     return this.goToCueByIndex(prevIdx, false);
+  }
+
+  /** Live show/hide of the current cue's follow objects; omit objectId to apply to all of them. */
+  public setFollowVisible(visible: boolean, objectId?: string): void {
+    const objects = this.script.cues[this.currentCueIndex]?.followConfig?.objects ?? [];
+    const targets = objectId ? objects.filter((o) => o.id === objectId) : objects;
+    if (targets.length === 0) return;
+    for (const obj of targets) {
+      this.followVisibility[obj.id] = visible;
+    }
+    this.emitState();
   }
 
   public adjustStats(delta: Partial<GameStats>, label?: string): GameStats {

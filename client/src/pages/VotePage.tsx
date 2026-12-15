@@ -84,8 +84,12 @@ export const VotePage: React.FC = () => {
       currentCue.voteConfig?.options ??
       []
     : [];
-  const getOptionImage = (opt: VoteOption): string | undefined =>
-    opt.imageUrl || voteCueOptions.find((o) => o.id === opt.id)?.imageUrl;
+  const getOptionImage = (opt: VoteOption): string | undefined => {
+    const cueOpt = voteCueOptions.find((o) => o.id === opt.id);
+    return opt.imageSrc || opt.imageUrl || cueOpt?.imageSrc || cueOpt?.imageUrl;
+  };
+  const getOptionFrame = (opt: VoteOption): string | undefined =>
+    opt.frameSrc || voteCueOptions.find((o) => o.id === opt.id)?.frameSrc;
   const timerPct =
     vote && vote.durationSec > 0
       ? Math.max(0, Math.min(100, (vote.remainingSec / vote.durationSec) * 100))
@@ -199,14 +203,54 @@ export const VotePage: React.FC = () => {
                   </div>
                 );
               })()
+            ) : vote.options.some((o) => getOptionImage(o) || getOptionFrame(o)) ? (
+              // Picture cards (set in the Cue Editor): 2 per row like a game choice screen
+              <div className={`grid gap-3.5 ${vote.options.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {vote.options.map((opt) => {
+                  const optionImage = getOptionImage(opt);
+                  const optionFrame = getOptionFrame(opt);
+                  const framed = Boolean(optionFrame);
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => submitVote(opt.id)}
+                      style={
+                        framed
+                          ? {
+                              backgroundImage: `url("${optionFrame}")`,
+                              backgroundSize: '100% 100%',
+                              backgroundRepeat: 'no-repeat',
+                            }
+                          : { backgroundColor: opt.color, boxShadow: `0 10px 24px ${opt.color}40` }
+                      }
+                      className={`w-full min-h-[180px] rounded-2xl text-white flex flex-col items-center justify-center gap-2 text-center transition-[filter,transform] active:brightness-110 active:scale-[0.98] ${
+                        framed ? 'px-4 py-5' : 'p-3 border-2 border-white/60'
+                      }`}
+                    >
+                      {optionImage && (
+                        <img
+                          src={optionImage}
+                          alt={opt.label}
+                          className="w-full h-24 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+                        />
+                      )}
+                      <div className="font-display text-lg font-bold leading-tight [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
+                        {opt.label}
+                      </div>
+                      {opt.sublabel && (
+                        <div className="text-xs text-white/90 leading-snug font-medium [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
+                          {opt.sublabel}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div className="grid grid-cols-1 gap-3.5">
                 {vote.options.map((opt, idx) => {
                   const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
                   const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
-                  const optionImageUrl = getOptionImage(opt);
-                  const useBannerImage = Boolean(optionImageUrl) && vote.options.length <= 2;
-                  const useSideImage = Boolean(optionImageUrl) && vote.options.length > 2;
 
                   return (
                     <button
@@ -216,45 +260,21 @@ export const VotePage: React.FC = () => {
                         backgroundColor: opt.color,
                         boxShadow: `0 10px 24px ${opt.color}40`,
                       }}
-                      className={`w-full min-h-[84px] text-left rounded-2xl text-white border-2 border-white/60 transition-[filter,box-shadow] active:brightness-95 active:ring-2 active:ring-slate-900/30 ${
-                        useBannerImage
-                          ? 'p-3.5 flex flex-col gap-3'
-                          : 'p-4 flex items-center gap-3.5'
-                      }`}
+                      className="w-full min-h-[84px] text-left rounded-2xl text-white border-2 border-white/60 transition-[filter,box-shadow] active:brightness-95 active:ring-2 active:ring-slate-900/30 p-4 flex items-center gap-3.5"
                     >
-                      {useBannerImage && optionImageUrl && (
-                        <div className="w-full h-36 sm:h-40 rounded-xl overflow-hidden bg-white/95 border border-white/60 flex items-center justify-center p-1.5 shadow-inner">
-                          <img
-                            src={optionImageUrl}
-                            alt={opt.label}
-                            className="w-full h-full object-contain"
-                          />
+                      <div className="w-12 h-12 rounded-xl bg-black/25 border border-white/35 flex flex-col items-center justify-center shrink-0">
+                        <ShapeIcon className="w-5 h-5 fill-current" aria-hidden="true" />
+                        <span className="font-mono text-[10px] font-extrabold leading-none mt-0.5">
+                          {letter}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1 bg-black/20 rounded-xl px-3.5 py-2">
+                        <div className="font-display text-xl font-bold text-white leading-tight">
+                          {opt.label}
                         </div>
-                      )}
-                      <div className={useBannerImage ? 'w-full flex items-center gap-3.5' : 'contents'}>
-                        <div className="w-12 h-12 rounded-xl bg-black/25 border border-white/35 flex flex-col items-center justify-center shrink-0">
-                          <ShapeIcon className="w-5 h-5 fill-current" aria-hidden="true" />
-                          <span className="font-mono text-[10px] font-extrabold leading-none mt-0.5">
-                            {letter}
-                          </span>
-                        </div>
-                        <div className="min-w-0 flex-1 bg-black/20 rounded-xl px-3.5 py-2">
-                          <div className="font-display text-xl font-bold text-white leading-tight">
-                            {opt.label}
-                          </div>
-                          {opt.sublabel && (
-                            <div className="text-xs text-white/95 mt-1 font-medium leading-snug">
-                              {opt.sublabel}
-                            </div>
-                          )}
-                        </div>
-                        {useSideImage && optionImageUrl && (
-                          <div className="w-20 h-20 rounded-xl overflow-hidden bg-white/95 border border-white/60 flex items-center justify-center p-1 shrink-0 shadow-inner">
-                            <img
-                              src={optionImageUrl}
-                              alt={opt.label}
-                              className="w-full h-full object-contain"
-                            />
+                        {opt.sublabel && (
+                          <div className="text-xs text-white/95 mt-1 font-medium leading-snug">
+                            {opt.sublabel}
                           </div>
                         )}
                       </div>

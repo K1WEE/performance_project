@@ -137,4 +137,49 @@ describe('ShowEngine', () => {
     expect(nextState.currentCue.id).toBe(originalId);
     engine.destroy();
   });
+
+  it('keeps the live cue on stage when cues are reordered', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day1-vote');
+    const { script } = engine.getState();
+    const reordered = [...script.cues].reverse();
+
+    engine.setScript({ ...script, cues: reordered });
+    const state = engine.getState();
+
+    expect(state.currentCue.id).toBe('cue-day1-vote');
+    expect(state.currentCueIndex).toBe(reordered.findIndex((c) => c.id === 'cue-day1-vote'));
+    engine.destroy();
+  });
+
+  it('toggles follow objects live and resets them when the cue changes', () => {
+    const followCue = {
+      ...DEFAULT_SHOW_SCRIPT.cues[1],
+      id: 'cue-follow-test',
+      mode: 'follow' as const,
+      followConfig: {
+        display: 'wall' as const,
+        followStyle: 'attach' as const,
+        objects: [
+          { id: 'obj-a', label: 'A', src: '', homeX: 0.3, homeY: 0.3, widthPercent: 10, offsetY: -0.02, visibleOnEnter: true },
+          { id: 'obj-b', label: 'B', src: '', homeX: 0.7, homeY: 0.3, widthPercent: 10, offsetY: -0.02, visibleOnEnter: false },
+        ],
+      },
+    };
+    const engine = new ShowEngine({
+      script: { ...DEFAULT_SHOW_SCRIPT, cues: [...DEFAULT_SHOW_SCRIPT.cues, followCue] },
+    });
+    engine.goToCueById('cue-follow-test');
+
+    engine.setFollowVisible(false, 'obj-a');
+    expect(engine.getState().followVisibility).toEqual({ 'obj-a': false });
+
+    engine.setFollowVisible(true);
+    expect(engine.getState().followVisibility).toEqual({ 'obj-a': true, 'obj-b': true });
+
+    engine.prevCue();
+    engine.nextCue();
+    expect(engine.getState().followVisibility).toEqual({});
+    engine.destroy();
+  });
 });
