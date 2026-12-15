@@ -171,6 +171,48 @@ export const VotePage: React.FC = () => {
                   ดูผลโหวตแบบเรียลไทม์บนจอกำแพงหน้าเวทีได้เลย
                 </p>
               </div>
+            ) : vote.options.some((o) => o.imageSrc || o.frameSrc) ? (
+              // Picture cards (set in the Cue Editor): 2 per row like a game choice screen
+              <div className={`grid gap-3.5 ${vote.options.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {vote.options.map((opt) => {
+                  const framed = Boolean(opt.frameSrc);
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => submitVote(opt.id)}
+                      style={
+                        framed
+                          ? {
+                              backgroundImage: `url("${opt.frameSrc}")`,
+                              backgroundSize: '100% 100%',
+                              backgroundRepeat: 'no-repeat',
+                            }
+                          : { backgroundColor: opt.color, boxShadow: `0 10px 24px ${opt.color}40` }
+                      }
+                      className={`w-full min-h-[180px] rounded-2xl text-white flex flex-col items-center justify-center gap-2 text-center transition-[filter,transform] active:brightness-110 active:scale-[0.98] ${
+                        framed ? 'px-4 py-5' : 'p-3 border-2 border-white/60'
+                      }`}
+                    >
+                      {opt.imageSrc && (
+                        <img
+                          src={opt.imageSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="w-full h-24 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+                        />
+                      )}
+                      <div className="font-display text-lg font-bold leading-tight [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
+                        {opt.label}
+                      </div>
+                      {opt.sublabel && (
+                        <div className="text-xs text-white/90 leading-snug font-medium [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
+                          {opt.sublabel}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div className="grid grid-cols-1 gap-3.5">
                 {vote.options.map((opt, idx) => {

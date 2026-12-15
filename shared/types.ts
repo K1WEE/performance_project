@@ -21,6 +21,10 @@ export interface VoteOption {
   statDelta: Partial<GameStats>;
   nextCueId?: string;
   resultMessage?: string;
+  /** Picture shown inside the choice (wall result card + phone button) */
+  imageSrc?: string;
+  /** Frame image stretched over the whole choice card (replaces the plain card look) */
+  frameSrc?: string;
 }
 
 export interface VoteConfig {
@@ -37,7 +41,45 @@ export interface WallMediaConfig {
   builtinPreset?: WallBuiltinPreset;
 }
 
-export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'ending';
+export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'ending';
+
+/** An image that follows one tracked person in a `follow` cue. */
+export interface FollowObject {
+  id: string;
+  label: string;
+  /** Uploaded image URL; '' renders a numbered placeholder */
+  src: string;
+  /** Start position (0..1 of the screen) of the object's bottom-center */
+  homeX: number;
+  homeY: number;
+  /** Object width as % of screen width */
+  widthPercent: number;
+  /** Gap between the head top and the object's bottom, as a fraction of screen height (negative = higher) */
+  offsetY: number;
+  /** Shown when the cue starts (Operator can toggle it live) */
+  visibleOnEnter: boolean;
+}
+
+/**
+ * attach   = object flies from its start position onto the person's head and stays there
+ * relative = object stays at its start position and moves by the same amount the person moves
+ */
+export type FollowStyle = 'attach' | 'relative';
+
+export interface FollowCueSettings {
+  display: 'wall' | 'floor';
+  followStyle: FollowStyle;
+  /** Ordered: 1st person to enter gets objects[0], 2nd gets objects[1], ... */
+  objects: FollowObject[];
+}
+
+/** A tracked person assigned to a follow object, broadcast from the Operator camera loop */
+export interface FollowPersonUpdate {
+  objectId: string;
+  trackId: number;
+  x: number; // 0..1 head-top on screen
+  y: number;
+}
 
 export interface FloorCueSettings {
   riverContamination: number; // 0 (clear) -> 100 (toxic crimson)
@@ -62,6 +104,34 @@ export type SfxName =
   | 'transition'
   | 'ending';
 
+/** The boxes drawn on the wall HUD that can be hidden or re-skinned per cue */
+export type WallBoxKey = 'telemetry' | 'clock' | 'qrBadge' | 'vote' | 'banner';
+
+export interface WallBoxStyle {
+  hidden?: boolean;
+  /** Frame image stretched to the box size; replaces the default white panel */
+  frameSrc?: string;
+  /** Text colour inside the box. Default: light when a frame is set, dark otherwise */
+  textTone?: 'dark' | 'light';
+}
+
+export interface StatBarStyle {
+  hidden?: boolean;
+  /** Replaces the icon next to the stat name */
+  iconSrc?: string;
+  /** Image used for the filled part of the bar (revealed as the value grows) */
+  fillSrc?: string;
+  /** Image used for the empty bar behind the fill */
+  trackSrc?: string;
+  /** Solid fill colour (used when there is no fill image) */
+  fillColor?: string;
+}
+
+export interface CueBoxStyles {
+  boxes?: Partial<Record<WallBoxKey, WallBoxStyle>>;
+  statBars?: Partial<Record<StatKey, StatBarStyle>>;
+}
+
 export interface SceneCue {
   id: string;
   title: string;
@@ -77,6 +147,9 @@ export interface SceneCue {
   floorSettings: FloorCueSettings;
   audio: AudioCueSettings;
   voteConfig?: VoteConfig;
+  followConfig?: FollowCueSettings;
+  /** Per-cue look of the wall boxes, stat bars (hide / frame images) */
+  boxStyles?: CueBoxStyles;
   statDeltaOnEnter?: Partial<GameStats>;
 }
 
@@ -143,6 +216,8 @@ export interface CameraCalibrationConfig {
   sensitivity: number;   // 10..100 (motion threshold inverse)
   minBlobArea: number;   // 5..400 pixels in 320x240 buffer
   mirrorX: boolean;
+  /** Also look for faces (shown on the Operator camera view only) */
+  detectFaces?: boolean;
   /** Normalized 0..1 camera ROI corners mapping to floor [TL, TR, BR, BL] */
   corners: [Point, Point, Point, Point];
 }
@@ -191,6 +266,8 @@ export interface ShowRuntimeState {
   showQrBadge: boolean;
   audioTarget: AudioTarget;
   masterVolume: number; // 0..1
+  /** Live show/hide overrides for the current cue's follow objects (objectId -> visible) */
+  followVisibility: Record<string, boolean>;
   clients: ConnectedClientsInfo;
   network: NetworkInfo;
   calibration: CalibrationConfig;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Upload, X } from 'lucide-react';
 import type {
+  CueBoxStyles,
   CueMode,
   MediaAsset,
   SceneCue,
@@ -8,6 +9,9 @@ import type {
   VoteOption,
   WallBuiltinPreset,
 } from '@shared/types';
+import { createDefaultFollowConfig } from '@shared/follow';
+import { FollowEditorSection } from './FollowEditorSection';
+import { BoxStyleEditorSection, ImagePicker } from './BoxStyleEditorSection';
 
 interface CueEditorModalProps {
   cue: SceneCue;
@@ -15,6 +19,8 @@ interface CueEditorModalProps {
   onClose: () => void;
   onSave: (updated: SceneCue) => void;
   onUploadMedia: (file: File) => Promise<MediaAsset | null>;
+  /** Saves this cue and copies its box styles to every cue */
+  onApplyBoxStylesToAll?: (updated: SceneCue, styles: CueBoxStyles | undefined) => void;
 }
 
 const SFX_OPTIONS: Array<{ value: '' | SfxName; label: string }> = [
@@ -35,8 +41,15 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
   onClose,
   onSave,
   onUploadMedia,
+  onApplyBoxStylesToAll,
 }) => {
-  const [draft, setDraft] = useState<SceneCue>(() => structuredClone(cue));
+  const [draft, setDraft] = useState<SceneCue>(() => {
+    const initial = structuredClone(cue);
+    if (initial.mode === 'follow' && !initial.followConfig) {
+      initial.followConfig = createDefaultFollowConfig();
+    }
+    return initial;
+  });
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -142,6 +155,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
 
   const visualAssets = mediaAssets.filter((a) => a.kind === 'image' || a.kind === 'video');
   const audioAssets = mediaAssets.filter((a) => a.kind === 'audio');
+  const imageAssets = mediaAssets.filter((a) => a.kind === 'image');
 
   return (
     <div
@@ -209,7 +223,14 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 value={draft.mode}
                 onChange={(e) => {
                   const nextMode = e.target.value as CueMode;
-                  setDraft({ ...draft, mode: nextMode });
+                  setDraft({
+                    ...draft,
+                    mode: nextMode,
+                    followConfig:
+                      nextMode === 'follow' && !draft.followConfig
+                        ? createDefaultFollowConfig()
+                        : draft.followConfig,
+                  });
                   if (nextMode === 'vote') ensureVoteConfig();
                 }}
                 className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
@@ -218,6 +239,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 <option value="story">Story (เล่าเรื่อง + HUD)</option>
                 <option value="vote">Vote (เปิดโหวตสไตล์ Kahoot)</option>
                 <option value="fishing">Fishing (มินิเกมจับปลาบนพื้น)</option>
+                <option value="follow">Follow (กล้องจับตัวคน + ภาพตามตัว)</option>
                 <option value="ending">Ending (บทสรุปจบโชว์)</option>
               </select>
             </div>
@@ -242,6 +264,20 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               </select>
             </div>
           </div>
+
+          {draft.mode === 'follow' && draft.followConfig && (
+            <FollowEditorSection
+              config={draft.followConfig}
+              onChange={(followConfig) => setDraft((prev) => ({ ...prev, followConfig }))}
+              imageAssets={mediaAssets.filter((a) => a.kind === 'image')}
+              onUploadMedia={onUploadMedia}
+              previewBackgroundSrc={
+                draft.followConfig.display === 'wall' && draft.wallMedia.type === 'image'
+                  ? draft.wallMedia.src || undefined
+                  : undefined
+              }
+            />
+          )}
 
           {/* Wall Media & Text */}
           <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -353,6 +389,16 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               )}
             </div>
           </div>
+
+          <BoxStyleEditorSection
+            styles={draft.boxStyles}
+            onChange={(boxStyles) => setDraft((prev) => ({ ...prev, boxStyles }))}
+            imageAssets={imageAssets}
+            onUploadMedia={onUploadMedia}
+            onApplyToAllCues={
+              onApplyBoxStylesToAll ? (styles) => onApplyBoxStylesToAll(draft, styles) : undefined
+            }
+          />
 
           {/* Floor River Settings */}
           <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -572,6 +618,22 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <ImagePicker
+                          label="รูปในช่องตัวเลือก (จอ Wall + มือถือ)"
+                          value={opt.imageSrc}
+                          onChange={(imageSrc) => updateOption(idx, { imageSrc })}
+                          imageAssets={imageAssets}
+                          onUploadMedia={onUploadMedia}
+                        />
+                        <ImagePicker
+                          label="รูปกรอบตัวเลือก"
+                          value={opt.frameSrc}
+                          onChange={(frameSrc) => updateOption(idx, { frameSrc })}
+                          imageAssets={imageAssets}
+                          onUploadMedia={onUploadMedia}
+                        />
                       </div>
                       <div className="grid grid-cols-5 gap-2 text-xs">
                         {(['hp', 'water', 'hunger', 'health', 'arsenic'] as const).map((k) => (

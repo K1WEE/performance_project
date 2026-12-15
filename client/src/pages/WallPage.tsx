@@ -25,6 +25,9 @@ import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { WarpContainer } from '../components/WarpContainer';
 import { WallCanvasBg } from '../components/WallCanvasBg';
+import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
+import { HudBox, StatBar } from '../components/HudBox';
+import { getBoxStyle, getStatBarStyle } from '@shared/boxStyles';
 
 const STAT_META: Array<{
   key: StatKey;
@@ -150,6 +153,19 @@ export const WallPage: React.FC = () => {
   const isEnding = currentCue.mode === 'ending';
   const showVoteOverlay = Boolean(vote && (vote.status === 'active' || vote.status === 'locked'));
   const showHud = !isLobby && !isEnding;
+  const hasUploadedBg =
+    (currentCue.wallMedia.type === 'image' || currentCue.wallMedia.type === 'video') &&
+    Boolean(currentCue.wallMedia.src);
+  const followConfig =
+    currentCue.mode === 'follow' && currentCue.followConfig?.display === 'wall' ? currentCue.followConfig : null;
+
+  const telemetryBox = getBoxStyle(currentCue, 'telemetry');
+  const clockBox = getBoxStyle(currentCue, 'clock');
+  const qrBox = getBoxStyle(currentCue, 'qrBadge');
+  const voteBox = getBoxStyle(currentCue, 'vote');
+  const bannerBox = getBoxStyle(currentCue, 'banner');
+  const arsenicBar = getStatBarStyle(currentCue, 'arsenic');
+  const visibleStats = STAT_META.filter(({ key }) => !getStatBarStyle(currentCue, key).hidden);
 
   const ringCircumference = 2 * Math.PI * 34;
   const voteProgress =
@@ -159,8 +175,8 @@ export const WallPage: React.FC = () => {
   return (
     <div onClick={handleUnlockAudio} onDoubleClick={toggleFullscreen}>
       <WarpContainer warp={calibration.wallWarp} label="WALL PROJECTOR" blackout={blackout}>
-        {/* LAYER 1: Bright Daylight Background */}
-        <div className="absolute inset-0 bg-[#e0f2fe]">
+        {/* LAYER 1: Background — uploaded media is shown exactly as uploaded (no tint), on black */}
+        <div className={`absolute inset-0 ${hasUploadedBg ? 'bg-black' : 'bg-[#e0f2fe]'}`}>
           {currentCue.wallMedia.type === 'video' && currentCue.wallMedia.src ? (
             <video
               key={currentCue.wallMedia.src}
@@ -178,13 +194,26 @@ export const WallPage: React.FC = () => {
               className="w-full h-full object-cover"
             />
           ) : (
-            <WallCanvasBg
-              preset={currentCue.wallMedia.builtinPreset ?? 'day1'}
-              arsenicLevel={stats.arsenic}
-            />
+            <>
+              <WallCanvasBg
+                preset={currentCue.wallMedia.builtinPreset ?? 'day1'}
+                arsenicLevel={stats.arsenic}
+              />
+              {/* Daylight wash only for the built-in canvas scenes */}
+              <div className="absolute inset-0 bg-gradient-to-t from-white/25 via-transparent to-white/30 pointer-events-none" />
+            </>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-white/25 via-transparent to-white/30 pointer-events-none" />
         </div>
+
+        {/* FOLLOW MODE: objects that track performers (above HUD, below vote overlay) */}
+        {followConfig && (
+          <FollowObjectsLayer
+            cueId={currentCue.id}
+            config={followConfig}
+            visibility={state.followVisibility}
+            className="z-[15]"
+          />
+        )}
 
         {/* LAYER 2: LOBBY MODE — Bright Daylight Welcome */}
         {isLobby && (
@@ -276,11 +305,14 @@ export const WallPage: React.FC = () => {
           <div className="relative z-10 w-full h-full flex flex-col justify-between p-8 md:p-10">
             {/* Top Telemetry Row */}
             <div className="flex items-start justify-between gap-6">
-              {/* LEFT: Survivor Telemetry HUD */}
-              <div
-                className={`w-80 hud-panel rounded-2xl p-5 ${
-                  stats.hp <= 25 || stats.health <= 25 ? 'hud-panel-danger' : ''
-                }`}
+              {/* LEFT: Survivor Telemetry HUD (empty slot keeps the right column in place when hidden) */}
+              {telemetryBox.hidden ? (
+                <div aria-hidden="true" />
+              ) : (
+              <HudBox
+                boxStyle={telemetryBox}
+                className={`w-80 rounded-2xl ${telemetryBox.frameSrc ? 'px-7 py-6' : 'p-5'}`}
+                panelClassName={stats.hp <= 25 || stats.health <= 25 ? 'hud-panel-danger' : ''}
               >
                 <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-slate-200">
                   <div className="flex items-center gap-2">
@@ -296,8 +328,9 @@ export const WallPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-4">
-                  {STAT_META.map(({ key, label, barClass, icon }) => {
+                  {visibleStats.map(({ key, label, barClass, icon }) => {
                     const val = stats[key as keyof GameStats];
+                    const barStyle = getStatBarStyle(currentCue, key);
                     const danger = val <= 25;
                     const recentDelta =
                       lastStatEvent && Date.now() - lastStatEvent.timestamp < 3200
@@ -308,7 +341,11 @@ export const WallPage: React.FC = () => {
                       <div key={key} className="relative">
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-2.5">
-                            {icon}
+                            {barStyle.iconSrc ? (
+                              <img src={barStyle.iconSrc} alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
+                            ) : (
+                              icon
+                            )}
                             <span
                               className={`font-display font-bold text-sm tracking-[0.14em] ${
                                 danger ? 'text-red-700' : 'text-slate-900'
@@ -337,39 +374,30 @@ export const WallPage: React.FC = () => {
                             </span>
                           </div>
                         </div>
-                        <div
-                          className={`relative h-3.5 w-full bg-slate-200 rounded-full overflow-hidden border ${
-                            danger
-                              ? 'animate-danger-pulse border-red-500'
-                              : 'border-slate-300'
-                          }`}
-                        >
-                          <div
-                            className={`h-full bg-gradient-to-r ${barClass} transition-all duration-700 ease-out rounded-full`}
-                            style={{ width: `${val}%` }}
-                          />
-                          <div className="pointer-events-none absolute inset-0 flex justify-evenly">
-                            <span className="w-px h-full bg-white/55" />
-                            <span className="w-px h-full bg-white/55" />
-                            <span className="w-px h-full bg-white/55" />
-                          </div>
-                        </div>
+                        <StatBar
+                          value={val}
+                          barStyle={barStyle}
+                          defaultFillClass={barClass}
+                          heightClass={barStyle.fillSrc || barStyle.trackSrc ? 'h-5' : 'h-3.5'}
+                          danger={danger}
+                          ticks
+                        />
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </HudBox>
+              )}
 
               {/* RIGHT: Day / Clock + Arsenic Gauge + Mini QR */}
               <div className="flex flex-col items-end gap-4">
-                <div
-                  className={`hud-panel rounded-2xl px-6 py-4 text-right min-w-[265px] ${
-                    stats.arsenic >= 70
-                      ? 'hud-panel-danger'
-                      : stats.arsenic >= 40
-                      ? 'hud-panel-amber'
-                      : ''
-                  }`}
+                {!clockBox.hidden && (
+                <HudBox
+                  boxStyle={clockBox}
+                  className={`rounded-2xl text-right min-w-[265px] ${clockBox.frameSrc ? 'px-8 py-6' : 'px-6 py-4'}`}
+                  panelClassName={
+                    stats.arsenic >= 70 ? 'hud-panel-danger' : stats.arsenic >= 40 ? 'hud-panel-amber' : ''
+                  }
                 >
                   <div className="font-display text-sky-700 font-bold tracking-[0.22em] text-lg">
                     DAY {currentCue.day}
@@ -379,10 +407,15 @@ export const WallPage: React.FC = () => {
                   </div>
 
                   {/* Arsenic Risk Gauge */}
+                  {!arsenicBar.hidden && (
                   <div className="mt-3.5 pt-3 border-t border-slate-200">
                     <div className="flex items-center justify-between text-xs font-bold mb-1.5">
                       <span className="flex items-center gap-1.5 text-amber-800">
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                        {arsenicBar.iconSrc ? (
+                          <img src={arsenicBar.iconSrc} alt="" aria-hidden="true" className="w-5 h-5 object-contain" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                        )}
                         สารหนู (ARSENIC)
                       </span>
                       <span
@@ -397,23 +430,28 @@ export const WallPage: React.FC = () => {
                         {stats.arsenic}%
                       </span>
                     </div>
-                    <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden border border-slate-300">
-                      <div
-                        className={`h-full transition-all duration-700 ${
-                          stats.arsenic >= 70
-                            ? 'bg-gradient-to-r from-amber-500 to-red-600'
-                            : stats.arsenic >= 40
-                            ? 'bg-gradient-to-r from-yellow-400 to-amber-600'
-                            : 'bg-gradient-to-r from-emerald-500 to-sky-500'
-                        }`}
-                        style={{ width: `${stats.arsenic}%` }}
-                      />
-                    </div>
+                    <StatBar
+                      value={stats.arsenic}
+                      barStyle={arsenicBar}
+                      defaultFillClass={
+                        stats.arsenic >= 70
+                          ? 'from-amber-500 to-red-600'
+                          : stats.arsenic >= 40
+                          ? 'from-yellow-400 to-amber-600'
+                          : 'from-emerald-500 to-sky-500'
+                      }
+                      heightClass={arsenicBar.fillSrc || arsenicBar.trackSrc ? 'h-4' : 'h-2.5'}
+                    />
                   </div>
-                </div>
+                  )}
+                </HudBox>
+                )}
 
-                {showQrBadge && qrDataUrl && (
-                  <div className="hud-panel rounded-2xl p-2.5 flex items-center gap-3">
+                {showQrBadge && qrDataUrl && !qrBox.hidden && (
+                  <HudBox
+                    boxStyle={qrBox}
+                    className={`rounded-2xl flex items-center gap-3 ${qrBox.frameSrc ? 'px-5 py-4' : 'p-2.5'}`}
+                  >
                     <img
                       src={qrDataUrl}
                       alt="Scan to Vote QR"
@@ -428,14 +466,19 @@ export const WallPage: React.FC = () => {
                         {state.clients.voters} online
                       </div>
                     </div>
-                  </div>
+                  </HudBox>
                 )}
               </div>
             </div>
 
             {/* CENTER OVERLAY: Kahoot-Style Real-Time Choice Columns */}
-            {showVoteOverlay && vote && (
-              <div className="pointer-events-auto absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 z-20 w-[calc(100%-4rem)] max-w-[44rem] hud-panel rounded-3xl p-6">
+            {showVoteOverlay && vote && !voteBox.hidden && (
+              <HudBox
+                boxStyle={voteBox}
+                className={`pointer-events-auto absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 z-20 w-[calc(100%-4rem)] rounded-3xl ${
+                  voteBox.frameSrc ? 'max-w-[52rem] px-12 py-10' : 'max-w-[44rem] p-6'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-5 mb-5">
                   <div className="min-w-0">
                     <div className="inline-flex items-center gap-2 font-display text-xs font-bold uppercase tracking-[0.22em] text-sky-800 bg-sky-100 border border-sky-300 px-3 py-1 rounded-full mb-1.5">
@@ -519,16 +562,30 @@ export const WallPage: React.FC = () => {
                     const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
                     const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
 
+                    const framed = Boolean(opt.frameSrc);
+
                     return (
                       <div
                         key={opt.id}
-                        className={`flex flex-col rounded-2xl border-2 p-4 transition-all duration-500 ${
-                          isWinner
-                            ? 'bg-amber-50/95 border-amber-500 shadow-[0_12px_32px_rgba(245,158,11,0.28)]'
-                            : isDimmed
-                            ? 'bg-slate-100/80 border-slate-200 opacity-55'
-                            : 'bg-white/95 border-slate-200 shadow-sm'
+                        className={`flex flex-col transition-all duration-500 ${
+                          framed
+                            ? `hud-framed hud-light px-6 py-5 ${isDimmed ? 'opacity-45 saturate-50' : ''}`
+                            : `rounded-2xl border-2 p-4 ${
+                                isWinner
+                                  ? 'bg-amber-50/95 border-amber-500 shadow-[0_12px_32px_rgba(245,158,11,0.28)]'
+                                  : isDimmed
+                                  ? 'bg-slate-100/80 border-slate-200 opacity-55'
+                                  : 'bg-white/95 border-slate-200 shadow-sm'
+                              }`
                         }`}
+                        style={
+                          framed
+                            ? {
+                                backgroundImage: `url("${opt.frameSrc}")`,
+                                filter: isWinner ? `drop-shadow(0 0 18px ${opt.color})` : undefined,
+                              }
+                            : undefined
+                        }
                       >
                         <div className="flex items-center justify-between mb-2.5">
                           <span
@@ -545,12 +602,26 @@ export const WallPage: React.FC = () => {
                           )}
                         </div>
 
-                        <div className="relative h-36 w-full bg-slate-100 rounded-xl overflow-hidden flex items-end justify-center border border-slate-200 mb-3">
+                        <div
+                          className={`relative h-36 w-full rounded-xl overflow-hidden flex items-end justify-center mb-3 ${
+                            framed ? '' : 'bg-slate-100 border border-slate-200'
+                          }`}
+                        >
+                          {opt.imageSrc && (
+                            <img
+                              src={opt.imageSrc}
+                              alt=""
+                              aria-hidden="true"
+                              className="absolute inset-0 w-full h-full object-contain p-1"
+                            />
+                          )}
                           <div
                             className="w-full transition-all duration-500 ease-out rounded-t-lg relative"
                             style={{
                               height: `${Math.max(10, pct)}%`,
                               background: `linear-gradient(180deg, ${opt.color}, ${opt.color}bb)`,
+                              // With a picture the bar becomes a tinted level behind the number
+                              opacity: opt.imageSrc ? 0.35 : 1,
                             }}
                           >
                             <div className="absolute inset-x-0 top-0 h-1 bg-white/50" />
@@ -584,7 +655,7 @@ export const WallPage: React.FC = () => {
                     <span>{vote.resultMessage}</span>
                   </div>
                 )}
-              </div>
+              </HudBox>
             )}
 
             {/* Bounded Fish Caught Toast */}
@@ -601,16 +672,24 @@ export const WallPage: React.FC = () => {
             )}
 
             {/* Bottom Narrative / Alert Banner */}
-            {!showVoteOverlay && (currentCue.overlayText.headline || currentCue.overlayText.subtitle) && (
+            {!showVoteOverlay &&
+              !bannerBox.hidden &&
+              (currentCue.overlayText.headline || currentCue.overlayText.subtitle) && (
               <div className="mx-auto max-w-4xl w-full text-center">
-                <div
-                  className={`hud-panel rounded-2xl px-8 py-5 ${
+                <HudBox
+                  boxStyle={bannerBox}
+                  className={`rounded-2xl ${
+                    bannerBox.frameSrc ? 'px-14 py-8' : 'px-8 py-5'
+                  } ${
+                    bannerBox.frameSrc && currentCue.overlayText.alertLevel === 'danger' ? 'animate-danger-pulse' : ''
+                  }`}
+                  panelClassName={
                     currentCue.overlayText.alertLevel === 'danger'
                       ? 'hud-panel-danger border-red-400 bg-red-50/95 animate-danger-pulse'
                       : currentCue.overlayText.alertLevel === 'warning'
                       ? 'hud-panel-amber border-amber-400 bg-amber-50/95'
                       : ''
-                  }`}
+                  }
                 >
                   {currentCue.overlayText.headline && (
                     <div
@@ -640,7 +719,7 @@ export const WallPage: React.FC = () => {
                       {currentCue.overlayText.subtitle}
                     </div>
                   )}
-                </div>
+                </HudBox>
               </div>
             )}
           </div>

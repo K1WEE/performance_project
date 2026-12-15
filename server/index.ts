@@ -9,6 +9,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import type {
   AudioTarget,
   CalibrationConfig,
+  FollowPersonUpdate,
   GameStats,
   NetworkInfo,
   SfxName,
@@ -308,6 +309,26 @@ io.on('connection', (socket) => {
       triggerCatch: Boolean(payload?.triggerCatch),
       timestamp: Date.now(),
     });
+  });
+
+  // Follow-mode: live show/hide of the current cue's objects (objectId omitted = all)
+  socket.on('operator:setFollowVisible', (payload?: { objectId?: string; visible?: boolean }) => {
+    engine.setFollowVisible(Boolean(payload?.visible), payload?.objectId || undefined);
+  });
+
+  // Follow-mode: tracked people -> object assignments from the Operator camera loop (~30fps)
+  socket.on('follow:people', (payload?: { people?: FollowPersonUpdate[] }) => {
+    const people = Array.isArray(payload?.people)
+      ? payload.people.filter(
+          (p) =>
+            p &&
+            typeof p.objectId === 'string' &&
+            Number.isFinite(p.x) &&
+            Number.isFinite(p.y) &&
+            Number.isFinite(p.trackId)
+        )
+      : [];
+    io.volatile.emit('follow:people', { people, timestamp: Date.now() });
   });
 
   // Manual immediate catch trigger from Operator

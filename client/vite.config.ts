@@ -13,12 +13,14 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
         changeOrigin: true,
       },
-      '/media': {
+      // Trailing slash: uploaded files only — '/media' alone would also swallow '/mediapipe/*'
+      '/media/': {
         target: 'http://localhost:3001',
         changeOrigin: true,
       },

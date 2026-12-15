@@ -3,6 +3,7 @@ import { Fish, Maximize, Radio } from 'lucide-react';
 import { useShowSocket } from '../lib/socket';
 import { WarpContainer } from '../components/WarpContainer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
+import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
 
 export const FloorPage: React.FC = () => {
   const { socket, connected, state, floorPointers, lastForceCatch } = useShowSocket('floor');
@@ -61,6 +62,15 @@ export const FloorPage: React.FC = () => {
             socket.emit('floor:fishCaught', payload);
           }}
         />
+
+        {state.currentCue.mode === 'follow' && state.currentCue.followConfig?.display === 'floor' && (
+          <FollowObjectsLayer
+            cueId={state.currentCue.id}
+            config={state.currentCue.followConfig}
+            visibility={state.followVisibility}
+            className="z-10"
+          />
+        )}
 
         {/* Daylight Tactical Fishing Active HUD Pill */}
         {state.currentCue.floorSettings.fishingActive && (
