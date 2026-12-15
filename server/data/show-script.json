@@ -39,39 +39,10 @@
       }
     },
     {
-      "id": "cue-intro",
-      "title": "Intro: แม่น้ำโขงและปัญหาสารหนู",
+      "id": "cue-1797321563300",
+      "title": "เลือกป่าหรือแม่น้ำ",
       "day": 1,
-      "timeLabel": "17:30",
-      "mode": "story",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "DAY 1 : เริ่มต้นเอาตัวรอด",
-        "subtitle": "ริมแม่น้ำโขง จ.เชียงราย — สำรวจพื้นที่และตัดสินใจเพื่อความอยู่รอดในคืนแรก",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 10,
-        "fishCount": 10,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15,
-          "hp": 5
-        }
-      },
-      "audio": {
-        "sfxOnEnter": "transition"
-      }
-    },
-    {
-      "id": "cue-day1-vote",
-      "title": "Day 1 Vote: เลือกสิ่งของที่จำเป็น",
-      "day": 1,
-      "timeLabel": "19:45",
+      "timeLabel": "12:00",
       "mode": "vote",
       "wallMedia": {
         "type": "builtin",
@@ -79,83 +50,44 @@
         "builtinPreset": "day1"
       },
       "overlayText": {
-        "headline": "เลือกสิ่งที่จำเป็นเพื่อความอยู่รอด",
-        "subtitle": "ผู้ชมโหวตผ่านมือถือได้เลย!",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 15,
-        "fishCount": 10,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15,
-          "hp": 5
-        }
-      },
-      "audio": {
-        "sfxOnEnter": "vote_start"
-      },
-      "statDeltaOnEnter": {
-        "water": -15,
-        "hunger": -15
-      },
-      "voteConfig": {
-        "question": "คุณคิดว่า... ควรเลือกอะไรเป็นสิ่งแรก?",
-        "durationSec": 20,
-        "options": [
-          {
-            "id": "opt-water",
-            "label": "น้ำเปล่า",
-            "sublabel": "ลดความกระหายทันที (+25 Water)",
-            "color": "#0ea5e9",
-            "statDelta": {
-              "water": 25,
-              "health": 5
-            },
-            "resultMessage": "คุณเลือกเก็บน้ำเปล่า ช่วยประทังความกระหายในคืนแรกได้!"
-          },
-          {
-            "id": "opt-spear",
-            "label": "ฉมวกจับปลา",
-            "sublabel": "ใช้จับปลาในแม่น้ำโขง ลดความหิว",
-            "color": "#f97316",
-            "statDelta": {
-              "hunger": 10,
-              "water": -5
-            },
-            "resultMessage": "คุณเลือกฉมวกปลา! เตรียมพร้อมลงจับปลาในแม่น้ำโขง"
-          }
-        ]
-      }
-    },
-    {
-      "id": "cue-day1-fishing",
-      "title": "Day 1 Mini-Game: จับปลาในแม่น้ำโขง",
-      "day": 1,
-      "timeLabel": "20:15",
-      "mode": "fishing",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "จับปลาเพื่อลดความหิว!",
-        "subtitle": "ขยับตัวหรือใช้อุปกรณ์เล็งปลาที่กำลังว่ายอยู่ในแม่น้ำบนพื้นเวที",
+        "headline": "Spawn Point",
+        "subtitle": "",
         "alertLevel": "none"
       },
       "floorSettings": {
         "riverContamination": 20,
-        "fishCount": 12,
-        "fishingActive": true,
+        "fishCount": 8,
+        "fishingActive": false,
         "fishRewardDelta": {
-          "hunger": 18,
-          "hp": 5,
-          "arsenic": 8
+          "hunger": 15
         }
       },
-      "audio": {
-        "sfxOnEnter": "splash"
+      "audio": {},
+      "voteConfig": {
+        "question": "ป่า หรือ แม่น้ำ",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1797321595890-1",
+            "label": "ป่า",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            },
+            "imageUrl": "/media/1797321619415_a12be0c90ae8c110dee02bc7a7ebfe30.jpeg"
+          },
+          {
+            "id": "opt-1797321595890-2",
+            "label": "แม่น้ำ",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            },
+            "imageUrl": "/media/1797321627513_220570ed2ae673223e3dd81caf32d86f.jpeg"
+          }
+        ]
       }
     },
     {
@@ -192,6 +124,98 @@
         "hunger": -15,
         "health": -22,
         "arsenic": 35
+      }
+    },
+    {
+      "id": "cue-intro",
+      "title": "Intro: แม่น้ำโขงและปัญหาสารหนู",
+      "day": 1,
+      "timeLabel": "17:30",
+      "mode": "story",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/1797319844782__.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "DAY 1 : เริ่มต้นเอาตัวรอด",
+        "subtitle": "ริมแม่น้ำโขง จ.เชียงราย — สำรวจพื้นที่และตัดสินใจเพื่อความอยู่รอดในคืนแรก",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 10,
+        "fishCount": 10,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15,
+          "hp": 5
+        }
+      },
+      "audio": {
+        "sfxOnEnter": "transition"
+      }
+    },
+    {
+      "id": "cue-day1-vote",
+      "title": "Day 1 Vote: เลือกสิ่งของที่จำเป็น",
+      "day": 1,
+      "timeLabel": "19:45",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "เลือกสิ่งที่จำเป็นเพื่อความอยู่รอด",
+        "subtitle": "ผู้ชมโหวตผ่านมือถือได้เลย!",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 15,
+        "fishCount": 10,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15,
+          "hp": 5
+        }
+      },
+      "audio": {
+        "sfxOnEnter": "vote_start"
+      },
+      "statDeltaOnEnter": {
+        "water": -15,
+        "hunger": -15
+      }
+    },
+    {
+      "id": "cue-day1-fishing",
+      "title": "Day 1 Mini-Game: จับปลาในแม่น้ำโขง",
+      "day": 1,
+      "timeLabel": "20:15",
+      "mode": "fishing",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/1797139948749_957928044_1125338230555606_4706024594681886880_n.jpg",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "จับปลาเพื่อลดความหิว!",
+        "subtitle": "ขยับตัวหรือใช้อุปกรณ์เล็งปลาที่กำลังว่ายอยู่ในแม่น้ำบนพื้นเวที",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 12,
+        "fishingActive": true,
+        "fishRewardDelta": {
+          "hunger": 18,
+          "hp": 5,
+          "arsenic": 8
+        }
+      },
+      "audio": {
+        "sfxOnEnter": "splash"
       }
     },
     {
@@ -297,28 +321,30 @@
         "options": [
           {
             "id": "opt-drink-river",
-            "label": "ฝืนดื่มน้ำจากแม่น้ำโขง",
+            "label": "นอน",
             "sublabel": "ดับกระหายชั่วคราว แต่รับสารหนูเต็มๆ",
             "color": "#dc2626",
             "statDelta": {
               "water": 20,
               "health": -40,
-              "hp": -35,
+              "hp": 0,
               "arsenic": 25
             },
-            "resultMessage": "พิษสารหนูเข้าสู่กระแสเลือดอย่างรุนแรง ร่างกายทรุดลงทันที..."
+            "resultMessage": "พิษสารหนูเข้าสู่กระแสเลือดอย่างรุนแรง ร่างกายทรุดลงทันที...",
+            "imageUrl": "/media/1797320990032_bf6e15a3ff26109f1786e43cd2d51a20.jpeg"
           },
           {
             "id": "opt-endure",
-            "label": "อดทนรอความช่วยเหลือ",
+            "label": "ไม่นอน",
             "sublabel": "หลีกเลี่ยงน้ำปนเปื้อน แต่ร่างกายหมดแรง",
             "color": "#6366f1",
             "statDelta": {
               "water": -25,
               "hunger": -20,
-              "hp": -25
+              "hp": -50
             },
-            "resultMessage": "คุณพยายามหลีกเลี่ยงพิษ แต่สารหนูที่สะสมมาตลอด 3 วันยังคงอยู่..."
+            "resultMessage": "คุณพยายามหลีกเลี่ยงพิษ แต่สารหนูที่สะสมมาตลอด 3 วันยังคงอยู่...",
+            "imageUrl": "/media/1797321000200_091dbe468ce0ec85a77f5299da157467.jpeg"
           }
         ]
       }

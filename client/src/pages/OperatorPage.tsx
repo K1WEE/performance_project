@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Fish,
   Grid,
+  GripVertical,
   HeartPulse,
   Music2,
   Play,
@@ -85,6 +86,23 @@ export const OperatorPage: React.FC = () => {
 
   const [editingCueIndex, setEditingCueIndex] = useState<number | null>(null);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
+  const [draggingCueId, setDraggingCueId] = useState<string | null>(null);
+  const [dragCues, setDragCues] = useState<SceneCue[] | null>(null);
+
+  const cueListRef = useRef<HTMLDivElement>(null);
+  const cueItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const suppressNextClickRef = useRef(false);
+  const dragSessionRef = useRef<{
+    cueId: string;
+    startIndex: number;
+    currentIndex: number;
+    startX: number;
+    startY: number;
+    pointerY: number;
+    active: boolean;
+    holdTimer: number | null;
+    cues: SceneCue[];
+  } | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
@@ -320,13 +338,205 @@ export const OperatorPage: React.FC = () => {
   };
 
   const saveScript = async (nextCues: SceneCue[]) => {
-    if (!state) return;
-    const nextScript = { ...state.script, cues: nextCues };
-    await fetch('/api/script', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextScript),
-    });
+    const currentState = stateRef.current;
+    if (!currentState) return;
+    const nextScript = { ...currentState.script, cues: nextCues };
+    try {
+      const res = await fetch('/api/script', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextScript),
+      });
+      if (!res.ok) {
+        setDragCues(null);
+      }
+    } catch {
+      setDragCues(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!dragSessionRef.current?.active) {
+      setDragCues(null);
+    }
+  }, [state?.script.cues]);
+
+  const updateCueDragOrder = (clientY: number) => {
+    const session = dragSessionRef.current;
+    if (!session || !session.active) return;
+
+    let targetIndex = session.currentIndex;
+    for (let i = session.currentIndex + 1; i < session.cues.length; i += 1) {
+      const el = cueItemRefs.current.get(session.cues[i].id);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (clientY > rect.top + rect.height * 0.55) {
+        targetIndex = i;
+      } else {
+        break;
+      }
+    }
+
+    if (targetIndex === session.currentIndex) {
+      for (let i = session.currentIndex - 1; i >= 0; i -= 1) {
+        const el = cueItemRefs.current.get(session.cues[i].id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (clientY < rect.top + rect.height * 0.45) {
+          targetIndex = i;
+        } else {
+          break;
+        }
+      }
+    }
+
+    if (targetIndex !== session.currentIndex) {
+      const [moved] = session.cues.splice(session.currentIndex, 1);
+      session.cues.splice(targetIndex, 0, moved);
+      session.currentIndex = targetIndex;
+      setDragCues([...session.cues]);
+    }
+  };
+
+  useEffect(() => {
+    const finishDrag = (cancelled: boolean) => {
+      const session = dragSessionRef.current;
+      if (!session) return;
+      if (session.holdTimer !== null) {
+        window.clearTimeout(session.holdTimer);
+      }
+      document.body.style.cursor = '';
+
+      if (session.active) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 0);
+        setDraggingCueId(null);
+
+        if (!cancelled && session.currentIndex !== session.startIndex) {
+          const finalCues = [...session.cues];
+          setDragCues(finalCues);
+          void saveScript(finalCues);
+        } else {
+          setDragCues(null);
+        }
+      }
+      dragSessionRef.current = null;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session) return;
+      session.pointerY = e.clientY;
+
+      if (!session.active) {
+        const dist = Math.hypot(e.clientX - session.startX, e.clientY - session.startY);
+        if (dist >= 6) {
+          if (session.holdTimer !== null) {
+            window.clearTimeout(session.holdTimer);
+            session.holdTimer = null;
+          }
+          session.active = true;
+          document.body.style.cursor = 'grabbing';
+          setDraggingCueId(session.cueId);
+          setDragCues([...session.cues]);
+        }
+      }
+
+      if (session.active) {
+        updateCueDragOrder(e.clientY);
+      }
+    };
+
+    const onPointerUp = () => finishDrag(false);
+    const onPointerCancel = () => finishDrag(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && dragSessionRef.current?.active) {
+        finishDrag(true);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('keydown', onKeyDown);
+      if (dragSessionRef.current?.holdTimer) {
+        window.clearTimeout(dragSessionRef.current.holdTimer);
+      }
+      document.body.style.cursor = '';
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!draggingCueId) return;
+    let rafId = 0;
+
+    const autoScroll = () => {
+      const container = cueListRef.current;
+      const session = dragSessionRef.current;
+      if (container && session?.active) {
+        const rect = container.getBoundingClientRect();
+        const edge = 52;
+        if (session.pointerY < rect.top + edge) {
+          const factor = Math.max(0.2, (rect.top + edge - session.pointerY) / edge);
+          container.scrollTop -= Math.ceil(10 * factor);
+          updateCueDragOrder(session.pointerY);
+        } else if (session.pointerY > rect.bottom - edge) {
+          const factor = Math.max(0.2, (session.pointerY - (rect.bottom - edge)) / edge);
+          container.scrollTop += Math.ceil(10 * factor);
+          updateCueDragOrder(session.pointerY);
+        }
+      }
+      rafId = requestAnimationFrame(autoScroll);
+    };
+
+    rafId = requestAnimationFrame(autoScroll);
+    return () => cancelAnimationFrame(rafId);
+  }, [draggingCueId]);
+
+  const handleCuePointerDown = (e: React.PointerEvent<HTMLDivElement>, cue: SceneCue) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    const baseCues = dragCues ?? stateRef.current?.script.cues;
+    if (!baseCues || baseCues.length < 2) return;
+    const startIndex = baseCues.findIndex((c) => c.id === cue.id);
+    if (startIndex === -1) return;
+
+    if (dragSessionRef.current?.holdTimer) {
+      window.clearTimeout(dragSessionRef.current.holdTimer);
+    }
+
+    const session = {
+      cueId: cue.id,
+      startIndex,
+      currentIndex: startIndex,
+      startX: e.clientX,
+      startY: e.clientY,
+      pointerY: e.clientY,
+      active: false,
+      holdTimer: null as number | null,
+      cues: [...baseCues],
+    };
+
+    session.holdTimer = window.setTimeout(() => {
+      if (dragSessionRef.current !== session) return;
+      session.holdTimer = null;
+      session.active = true;
+      document.body.style.cursor = 'grabbing';
+      setDraggingCueId(session.cueId);
+      setDragCues([...session.cues]);
+      if (navigator.vibrate) {
+        navigator.vibrate(10);
+      }
+    }, 180);
+
+    dragSessionRef.current = session;
   };
 
   const handleUploadMedia = async (file: File): Promise<MediaAsset | null> => {
@@ -613,37 +823,65 @@ export const OperatorPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/70">
-            {state.script.cues.map((cue, idx) => {
-              const active = idx === state.currentCueIndex;
+          <div
+            ref={cueListRef}
+            className={`flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/70 ${
+              draggingCueId ? 'select-none touch-none' : ''
+            }`}
+          >
+            {(dragCues ?? state.script.cues).map((cue, idx) => {
+              const active = cue.id === state.currentCue.id;
+              const isDragging = cue.id === draggingCueId;
+              const scriptIdx = state.script.cues.findIndex((c) => c.id === cue.id);
               return (
                 <div
                   key={cue.id}
+                  ref={(el) => {
+                    if (el) cueItemRefs.current.set(cue.id, el);
+                    else cueItemRefs.current.delete(cue.id);
+                  }}
                   role="button"
                   tabIndex={0}
-                  onClick={() => socket.emit('operator:goToCue', { index: idx })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') socket.emit('operator:goToCue', { index: idx });
+                  title="คลิกเพื่อเลือกฉาก หรือกดค้างแล้วลากเพื่อเปลี่ยนลำดับ"
+                  onPointerDown={(e) => handleCuePointerDown(e, cue)}
+                  onClick={() => {
+                    if (suppressNextClickRef.current) return;
+                    socket.emit('operator:goToCue', { cueId: cue.id });
                   }}
-                  className={`cursor-pointer rounded-xl p-3 border-2 transition-colors ${
-                    active
-                      ? 'bg-sky-50 border-sky-500 shadow-sm'
-                      : 'bg-white border-slate-200 hover:border-slate-400'
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') socket.emit('operator:goToCue', { cueId: cue.id });
+                  }}
+                  className={`rounded-xl p-3 border-2 transition-[transform,box-shadow,border-color,background-color] duration-150 select-none ${
+                    isDragging
+                      ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-400/50 shadow-xl scale-[1.02] z-10 relative cursor-grabbing'
+                      : active
+                      ? 'bg-sky-50 border-sky-500 shadow-sm cursor-grab'
+                      : 'bg-white border-slate-200 hover:border-slate-400 cursor-grab'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider">
-                        <span className={active ? 'text-sky-700' : 'text-slate-500'}>
-                          #{String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded border ${MODE_BADGE[cue.mode]}`}>
-                          {cue.mode}
-                        </span>
-                        {cue.day > 0 && <span className="text-slate-600">D{cue.day}</span>}
-                      </div>
-                      <div className="text-sm font-bold text-slate-900 truncate mt-1.5">
-                        {cue.title}
+                    <div className="flex items-start gap-2 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={`pt-0.5 shrink-0 touch-none ${
+                          isDragging ? 'text-sky-600' : 'text-slate-400'
+                        }`}
+                      >
+                        <GripVertical className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider">
+                          <span className={active ? 'text-sky-700' : 'text-slate-500'}>
+                            #{String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded border ${MODE_BADGE[cue.mode]}`}>
+                            {cue.mode}
+                          </span>
+                          {cue.day > 0 && <span className="text-slate-600">D{cue.day}</span>}
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 truncate mt-1.5">
+                          {cue.title}
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -651,7 +889,7 @@ export const OperatorPage: React.FC = () => {
                         aria-label={`แก้ไข ${cue.title}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setEditingCueIndex(idx);
+                          if (scriptIdx !== -1) setEditingCueIndex(scriptIdx);
                         }}
                         className="p-1.5 rounded-lg bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 transition-colors"
                       >
@@ -662,7 +900,7 @@ export const OperatorPage: React.FC = () => {
                           aria-label={`ลบ ${cue.title}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            void saveScript(state.script.cues.filter((_, i) => i !== idx));
+                            void saveScript(state.script.cues.filter((c) => c.id !== cue.id));
                           }}
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-red-600 hover:text-white text-slate-600 border border-slate-200 transition-colors"
                         >
@@ -756,12 +994,19 @@ export const OperatorPage: React.FC = () => {
                             : 'bg-white border-slate-200'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                            {isWinner && (
-                              <Trophy className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                        <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
+                          <span className="font-bold text-slate-900 flex items-center gap-2 min-w-0">
+                            {opt.imageUrl && (
+                              <img
+                                src={opt.imageUrl}
+                                alt={opt.label}
+                                className="w-8 h-8 rounded-md object-contain bg-slate-50 border border-slate-200 shrink-0"
+                              />
                             )}
-                            {opt.label}
+                            {isWinner && (
+                              <Trophy className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="truncate">{opt.label}</span>
                           </span>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-sky-700 tabular-nums">

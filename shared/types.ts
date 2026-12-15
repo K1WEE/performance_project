@@ -17,6 +17,7 @@ export interface VoteOption {
   id: string;
   label: string;
   sublabel?: string;
+  imageUrl?: string; // Optional image URL (uploaded /media/... or external URL)
   color: string; // Hex color for Kahoot-style button & bar
   statDelta: Partial<GameStats>;
   nextCueId?: string;

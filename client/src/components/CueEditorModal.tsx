@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-react';
 import type {
   CueMode,
   MediaAsset,
@@ -38,6 +38,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<SceneCue>(() => structuredClone(cue));
   const [uploading, setUploading] = useState(false);
+  const [uploadingOptionIdx, setUploadingOptionIdx] = useState<number | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -52,6 +53,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
     target: 'wall' | 'bgm'
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setUploading(true);
     const uploaded = await onUploadMedia(file);
@@ -67,6 +69,20 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
         wallMedia: { ...prev.wallMedia, type: mediaType, src: uploaded.url },
       }));
     }
+  };
+
+  const handleOptionImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    optionIdx: number
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingOptionIdx(optionIdx);
+    const uploaded = await onUploadMedia(file);
+    setUploadingOptionIdx(null);
+    if (!uploaded) return;
+    updateOption(optionIdx, { imageUrl: uploaded.url });
   };
 
   const ensureVoteConfig = () => {
@@ -141,6 +157,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
   };
 
   const visualAssets = mediaAssets.filter((a) => a.kind === 'image' || a.kind === 'video');
+  const imageAssets = mediaAssets.filter((a) => a.kind === 'image');
   const audioAssets = mediaAssets.filter((a) => a.kind === 'audio');
 
   return (
@@ -573,6 +590,79 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
+
+                      {/* Option Image Picker & Uploader */}
+                      <div className="flex items-start gap-2.5 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <div className="w-14 h-14 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                          {opt.imageUrl ? (
+                            <img
+                              src={opt.imageUrl}
+                              alt={opt.label || `รูปตัวเลือก ${idx + 1}`}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <ImageIcon className="w-5 h-5 text-slate-400" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              aria-label={`เลือกรูปภาพสำหรับตัวเลือก ${idx + 1}`}
+                              value={
+                                imageAssets.some((a) => a.url === opt.imageUrl)
+                                  ? (opt.imageUrl ?? '')
+                                  : ''
+                              }
+                              onChange={(e) =>
+                                updateOption(idx, {
+                                  imageUrl: e.target.value || undefined,
+                                })
+                              }
+                              className="flex-1 min-w-[140px] bg-white border border-slate-300 rounded-md px-2 py-1 text-xs text-slate-800"
+                            >
+                              <option value="">-- เลือกรูปจากคลัง --</option>
+                              {imageAssets.map((a) => (
+                                <option key={a.filename} value={a.url}>
+                                  {a.filename}
+                                </option>
+                              ))}
+                            </select>
+                            <label className="cursor-pointer bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors shrink-0">
+                              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                              {uploadingOptionIdx === idx ? 'กำลังอัปโหลด...' : 'อัปโหลดรูป'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => void handleOptionImageUpload(e, idx)}
+                              />
+                            </label>
+                            {opt.imageUrl && (
+                              <button
+                                type="button"
+                                aria-label={`ลบรูปภาพตัวเลือก ${idx + 1}`}
+                                title="ลบรูปภาพ"
+                                onClick={() => updateOption(idx, { imageUrl: undefined })}
+                                className="p-1 rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 border border-slate-200 bg-white transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            aria-label={`URL รูปภาพตัวเลือก ${idx + 1}`}
+                            value={opt.imageUrl ?? ''}
+                            onChange={(e) =>
+                              updateOption(idx, {
+                                imageUrl: e.target.value.trim() ? e.target.value : undefined,
+                              })
+                            }
+                            placeholder="หรือวาง URL รูปภาพ (เช่น /media/... หรือ https://...)"
+                            className="w-full bg-white border border-slate-300 rounded-md px-2 py-1 text-xs text-slate-700 font-mono"
+                          />
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-5 gap-2 text-xs">
                         {(['hp', 'water', 'hunger', 'health', 'arsenic'] as const).map((k) => (
                           <div key={k}>

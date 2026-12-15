@@ -23,8 +23,8 @@
   "floorWarp": {
     "corners": [
       {
-        "x": 0,
-        "y": 0
+        "x": 0.005,
+        "y": -0.055
       },
       {
         "x": 1,
@@ -42,13 +42,13 @@
     "showGrid": false
   },
   "floorRiverLayout": {
-    "leftPercent": 8,
-    "widthPercent": 48,
-    "flowSpeed": 1,
+    "leftPercent": 14,
+    "widthPercent": 43,
+    "flowSpeed": 1.8,
     "fishHitRadius": 0.085
   },
   "cameraCalibration": {
-    "mode": "color",
+    "mode": "ml5",
     "poseTarget": "both",
     "targetHex": "#44280d",
     "tolerance": 55,
@@ -57,8 +57,8 @@
     "mirrorX": true,
     "corners": [
       {
-        "x": 0.1,
-        "y": 0.1
+        "x": 0.11712040802260666,
+        "y": 0.13104494769513736
       },
       {
         "x": 0.9,

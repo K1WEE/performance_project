@@ -94,4 +94,47 @@ describe('ShowEngine', () => {
     expect(state.stats.arsenic).toBe(18); // +8 arsenic exposure
     engine.destroy();
   });
+
+  it('preserves and syncs vote option imageUrl through script updates and active votes', () => {
+    const script = structuredClone(DEFAULT_SHOW_SCRIPT);
+    const voteCue = script.cues.find((c) => c.id === 'cue-day1-vote')!;
+    voteCue.voteConfig!.options[0].imageUrl = '/media/water-bottle.png';
+
+    const engine = new ShowEngine({ script });
+    engine.goToCueById('cue-day1-vote');
+    expect(engine.getState().vote?.options[0].imageUrl).toBe('/media/water-bottle.png');
+
+    engine.startVote();
+    expect(engine.castVote('phone-1', 'opt-water').accepted).toBe(true);
+    expect(engine.getState().vote?.options[0].imageUrl).toBe('/media/water-bottle.png');
+
+    // Update second option image while vote is active; tallies must remain intact
+    const updatedScript = structuredClone(script);
+    const updatedVoteCue = updatedScript.cues.find((c) => c.id === 'cue-day1-vote')!;
+    updatedVoteCue.voteConfig!.options[1].imageUrl = '/media/spear.png';
+    engine.setScript(updatedScript);
+
+    const syncedState = engine.getState();
+    expect(syncedState.vote?.totalVotes).toBe(1);
+    expect(syncedState.vote?.counts['opt-water']).toBe(1);
+    expect(syncedState.vote?.options[1].imageUrl).toBe('/media/spear.png');
+    engine.destroy();
+  });
+
+  it('keeps the currently active cue selected when cues are reordered', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day2-vote');
+    const originalId = engine.getState().currentCue.id;
+
+    const reordered = structuredClone(DEFAULT_SHOW_SCRIPT);
+    const activeIdx = reordered.cues.findIndex((c) => c.id === originalId);
+    const [moved] = reordered.cues.splice(activeIdx, 1);
+    reordered.cues.splice(1, 0, moved);
+
+    engine.setScript(reordered);
+    const nextState = engine.getState();
+    expect(nextState.currentCueIndex).toBe(1);
+    expect(nextState.currentCue.id).toBe(originalId);
+    engine.destroy();
+  });
 });

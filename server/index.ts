@@ -214,6 +214,7 @@ app.delete('/api/media/:filename', (req, res) => {
 if (fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'))) {
   app.use(express.static(CLIENT_DIST_DIR));
   app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
   });
 }

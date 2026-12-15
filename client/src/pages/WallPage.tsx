@@ -20,7 +20,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { GameStats, StatKey } from '@shared/types';
+import type { GameStats, StatKey, VoteOption } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { WarpContainer } from '../components/WarpContainer';
@@ -505,78 +505,110 @@ export const WallPage: React.FC = () => {
                 </div>
 
                 {/* Vertical Percentage Columns */}
-                <div
-                  className="grid gap-5 items-end"
-                  style={{
-                    gridTemplateColumns: `repeat(${vote.options.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {vote.options.map((opt, idx) => {
-                    const pct = vote.percentages[opt.id] ?? 0;
-                    const count = vote.counts[opt.id] ?? 0;
-                    const isWinner = vote.status === 'locked' && vote.winnerOptionId === opt.id;
-                    const isDimmed = vote.status === 'locked' && !isWinner;
-                    const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
-                    const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
+                {(() => {
+                  const voteCueOptions =
+                    state.script.cues.find((c) => c.id === vote.cueId)?.voteConfig?.options ??
+                    currentCue.voteConfig?.options ??
+                    [];
+                  const getOptionImage = (opt: VoteOption): string | undefined =>
+                    opt.imageUrl || voteCueOptions.find((o) => o.id === opt.id)?.imageUrl;
+                  const hasOptionImages = vote.options.some((o) => Boolean(getOptionImage(o)));
+                  return (
+                    <div
+                      className="grid gap-5 items-stretch"
+                      style={{
+                        gridTemplateColumns: `repeat(${vote.options.length}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      {vote.options.map((opt, idx) => {
+                        const pct = vote.percentages[opt.id] ?? 0;
+                        const count = vote.counts[opt.id] ?? 0;
+                        const isWinner = vote.status === 'locked' && vote.winnerOptionId === opt.id;
+                        const isDimmed = vote.status === 'locked' && !isWinner;
+                        const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
+                        const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
+                        const optionImageUrl = getOptionImage(opt);
 
-                    return (
-                      <div
-                        key={opt.id}
-                        className={`flex flex-col rounded-2xl border-2 p-4 transition-all duration-500 ${
-                          isWinner
-                            ? 'bg-amber-50/95 border-amber-500 shadow-[0_12px_32px_rgba(245,158,11,0.28)]'
-                            : isDimmed
-                            ? 'bg-slate-100/80 border-slate-200 opacity-55'
-                            : 'bg-white/95 border-slate-200 shadow-sm'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-2.5">
-                          <span
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold text-white shadow-sm"
-                            style={{ backgroundColor: opt.color }}
-                          >
-                            <ShapeIcon className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                            CHOICE {letter}
-                          </span>
-                          {isWinner && (
-                            <span className="inline-flex items-center gap-1 text-xs font-display font-bold uppercase tracking-wider text-amber-700">
-                              <Trophy className="w-4 h-4 text-amber-600" aria-hidden="true" /> WINNER
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="relative h-36 w-full bg-slate-100 rounded-xl overflow-hidden flex items-end justify-center border border-slate-200 mb-3">
+                        return (
                           <div
-                            className="w-full transition-all duration-500 ease-out rounded-t-lg relative"
-                            style={{
-                              height: `${Math.max(10, pct)}%`,
-                              background: `linear-gradient(180deg, ${opt.color}, ${opt.color}bb)`,
-                            }}
+                            key={opt.id}
+                            className={`flex flex-col rounded-2xl border-2 p-4 transition-all duration-500 ${
+                              isWinner
+                                ? 'bg-amber-50/95 border-amber-500 shadow-[0_12px_32px_rgba(245,158,11,0.28)]'
+                                : isDimmed
+                                ? 'bg-slate-100/80 border-slate-200 opacity-55'
+                                : 'bg-white/95 border-slate-200 shadow-sm'
+                            }`}
                           >
-                            <div className="absolute inset-x-0 top-0 h-1 bg-white/50" />
-                          </div>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <span className="font-mono text-4xl md:text-5xl font-extrabold text-slate-900 bg-white/80 px-3 py-0.5 rounded-xl shadow-sm tabular-nums">
-                              {pct}%
-                            </span>
-                            <span className="text-xs font-mono font-bold text-slate-800 mt-1.5 bg-white/85 px-2.5 py-0.5 rounded-full border border-slate-200 tabular-nums">
-                              {count} โหวต
-                            </span>
-                          </div>
-                        </div>
+                            <div className="flex items-center justify-between mb-2.5">
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold text-white shadow-sm"
+                                style={{ backgroundColor: opt.color }}
+                              >
+                                <ShapeIcon className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                                CHOICE {letter}
+                              </span>
+                              {isWinner && (
+                                <span className="inline-flex items-center gap-1 text-xs font-display font-bold uppercase tracking-wider text-amber-700">
+                                  <Trophy className="w-4 h-4 text-amber-600" aria-hidden="true" /> WINNER
+                                </span>
+                              )}
+                            </div>
 
-                        <div className="font-display text-xl font-bold text-slate-900 text-center">
-                          {opt.label}
-                        </div>
-                        {opt.sublabel && (
-                          <div className="text-xs text-slate-600 text-center mt-1 leading-snug font-medium">
-                            {opt.sublabel}
+                            {optionImageUrl && (
+                              <div className="w-full h-36 md:h-40 rounded-xl overflow-hidden bg-white border border-slate-200 mb-3 flex items-center justify-center p-2 shadow-xs">
+                                <img
+                                  src={optionImageUrl}
+                                  alt={opt.label}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            )}
+
+                            <div
+                              className={`relative mt-auto ${
+                                hasOptionImages ? 'h-24' : 'h-36'
+                              } w-full bg-slate-100 rounded-xl overflow-hidden flex items-end justify-center border border-slate-200 mb-3`}
+                            >
+                              <div
+                                className="w-full transition-all duration-500 ease-out rounded-t-lg relative"
+                                style={{
+                                  height: `${Math.max(10, pct)}%`,
+                                  background: `linear-gradient(180deg, ${opt.color}, ${opt.color}bb)`,
+                                }}
+                              >
+                                <div className="absolute inset-x-0 top-0 h-1 bg-white/50" />
+                              </div>
+                              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                <span
+                                  className={`font-mono ${
+                                    hasOptionImages
+                                      ? 'text-3xl md:text-4xl'
+                                      : 'text-4xl md:text-5xl'
+                                  } font-extrabold text-slate-900 bg-white/80 px-3 py-0.5 rounded-xl shadow-sm tabular-nums`}
+                                >
+                                  {pct}%
+                                </span>
+                                <span className="text-xs font-mono font-bold text-slate-800 mt-1 bg-white/85 px-2.5 py-0.5 rounded-full border border-slate-200 tabular-nums">
+                                  {count} โหวต
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="font-display text-xl font-bold text-slate-900 text-center">
+                              {opt.label}
+                            </div>
+                            {opt.sublabel && (
+                              <div className="text-xs text-slate-600 text-center mt-1 leading-snug font-medium">
+                                {opt.sublabel}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 {vote.status === 'locked' && vote.resultMessage && (
                   <div className="mt-4 bg-amber-100 border border-amber-400 text-amber-950 rounded-xl px-5 py-3 text-center text-base md:text-lg font-bold flex items-center justify-center gap-2.5">

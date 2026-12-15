@@ -107,9 +107,32 @@ export class ShowEngine {
 
   public setScript(script: ShowScript): void {
     if (!script.cues || script.cues.length === 0) return;
+    const prevCueId = this.script.cues[this.currentCueIndex]?.id;
     this.script = structuredClone(script);
+    if (prevCueId) {
+      const nextIndex = this.script.cues.findIndex((c) => c.id === prevCueId);
+      if (nextIndex !== -1) {
+        this.currentCueIndex = nextIndex;
+      }
+    }
     if (this.currentCueIndex >= this.script.cues.length) {
       this.currentCueIndex = this.script.cues.length - 1;
+    }
+    const currentCue = this.script.cues[this.currentCueIndex];
+    if (currentCue?.voteConfig && currentCue.voteConfig.options.length > 0) {
+      if (!this.vote || (this.vote.status === 'idle' && this.vote.cueId === currentCue.id)) {
+        this.vote = this.buildVoteRuntime(currentCue, 'idle');
+      } else if (this.vote.cueId === currentCue.id) {
+        // Sync updated option metadata (e.g., imageUrl, label, sublabel, color) without disrupting active tallies
+        const updatedById = new Map(currentCue.voteConfig.options.map((o) => [o.id, o]));
+        this.vote.question = currentCue.voteConfig.question;
+        this.vote.options = this.vote.options.map((opt) => {
+          const updated = updatedById.get(opt.id);
+          return updated ? structuredClone(updated) : opt;
+        });
+      }
+    } else if (this.vote?.status === 'idle') {
+      this.vote = null;
     }
     this.emitState();
   }
