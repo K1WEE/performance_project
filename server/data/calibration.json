@@ -48,8 +48,8 @@
     "fishHitRadius": 0.085
   },
   "cameraCalibration": {
-    "mode": "mediapipe",
-    "poseTarget": "feet",
+    "mode": "ml5",
+    "poseTarget": "both",
     "targetHex": "#44280d",
     "tolerance": 46,
     "sensitivity": 32,

@@ -258,8 +258,8 @@
       "timeLabel": "12:00",
       "mode": "story",
       "wallMedia": {
-        "type": "image",
-        "src": "/media/1797349402946_IMG_1222_JPG.jpg",
+        "type": "video",
+        "src": "/media/1797353912856_bg1.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -308,6 +308,341 @@
         "options": [
           {
             "id": "opt-1797350984762-1",
+            "label": "ชนวก",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 0
+            },
+            "imageSrc": "/media/1797351646940__3_.png"
+          },
+          {
+            "id": "opt-1797350984762-2",
+            "label": "ตัวเลือกที่ 2",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1797351710187",
+      "title": "จับปลา",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "fishing",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797351761123",
+      "title": "เก็บฟืนกินอาหาร",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797351783667",
+      "title": "นอนหรือไม่นอน",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1797351790846-1",
+            "label": "นอน",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            },
+            "imageSrc": "/media/1797351908586_954682049_1840663397261389_4328363257533188530_n.jpg"
+          },
+          {
+            "id": "opt-1797351790846-2",
+            "label": "ไม่นอน",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            },
+            "imageSrc": "/media/1797351904061_958085185_1740017361029194_2821586689773916910_n.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1797351943139",
+      "title": "มิ้วจับปลา",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797351962811",
+      "title": "เลือดลด",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797352237771",
+      "title": "มิ้วพูดพม่า",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797352254122",
+      "title": "แลกเพื่อคุุย",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1797352268133-1",
+            "label": "แลก",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            }
+          },
+          {
+            "id": "opt-1797352268133-2",
+            "label": "ไม่แลก",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1797352286570",
+      "title": "เสียปลา2",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797352301714",
+      "title": "ฉากรอเวลา",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
+    },
+    {
+      "id": "cue-1797352318570",
+      "title": "เครื่องกรองน้ำ หรือ",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1797352332668-1",
             "label": "ตัวเลือกที่ 1",
             "sublabel": "",
             "color": "#0284c7",
@@ -316,7 +651,7 @@
             }
           },
           {
-            "id": "opt-1797350984762-2",
+            "id": "opt-1797352332668-2",
             "label": "ตัวเลือกที่ 2",
             "sublabel": "",
             "color": "#ea580c",
@@ -326,6 +661,32 @@
           }
         ]
       }
+    },
+    {
+      "id": "cue-1797352397699",
+      "title": "นอนจ้า",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {}
     }
   ]
 }
