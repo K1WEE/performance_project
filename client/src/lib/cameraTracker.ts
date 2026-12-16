@@ -202,7 +202,25 @@ interface Ml5Pose {
   keypoints: Ml5Keypoint[];
 }
 
+/**
+ * ml5.js v1 MoveNet rescales video keypoints by (video.width / video.videoWidth, video.height / video.videoHeight).
+ * A hidden <video> without width/height attributes has width=0, height=0, collapsing every keypoint to (0, 0).
+ */
+export function syncMl5VideoDimensions(video: {
+  videoWidth: number;
+  videoHeight: number;
+  width: number;
+  height: number;
+}): { vw: number; vh: number } {
+  const vw = video.videoWidth || 640;
+  const vh = video.videoHeight || 480;
+  if (video.width !== vw) video.width = vw;
+  if (video.height !== vh) video.height = vh;
+  return { vw, vh };
+}
+
 interface Ml5BodyPoseModel {
+  ready?: Promise<unknown>;
   detect?: (
     input: HTMLVideoElement | HTMLCanvasElement,
     cb?: (results: Ml5Pose[]) => void
@@ -386,6 +404,9 @@ export class StageCameraTracker {
           modelType: 'MULTIPOSE_LIGHTNING',
           flipped: false,
         });
+        if (model?.ready && typeof model.ready.then === 'function') {
+          await model.ready;
+        }
         this.ml5Model = model;
         this.ml5Loading = false;
         return 'ml5.js BodyPose (MoveNet) พร้อมใช้งาน';
@@ -716,6 +737,8 @@ export class StageCameraTracker {
       return emptyResult(this.getStatus('ml5'));
     }
 
+    const { vw, vh } = syncMl5VideoDimensions(video);
+
     // Trigger asynchronous non-blocking MoveNet detection on the latest frame
     if (!this.ml5DetectBusy && typeof this.ml5Model.detect === 'function') {
       this.ml5DetectBusy = true;
@@ -749,8 +772,6 @@ export class StageCameraTracker {
       return emptyResult();
     }
 
-    const vw = video.videoWidth || 640;
-    const vh = video.videoHeight || 480;
     const toCam = (kp: Ml5Keypoint): Point => {
       const nx = kp.x / vw;
       const ny = kp.y / vh;

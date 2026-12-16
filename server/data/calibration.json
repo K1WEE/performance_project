@@ -48,9 +48,9 @@
     "fishHitRadius": 0.085
   },
   "cameraCalibration": {
-    "mode": "ml5",
-    "poseTarget": "both",
-    "targetHex": "#44280d",
+    "mode": "mediapipe",
+    "poseTarget": "hands",
+    "targetHex": "#ce3640",
     "tolerance": 46,
     "sensitivity": 32,
     "minBlobArea": 28,
@@ -73,6 +73,6 @@
         "y": 0.9951500226516468
       }
     ],
-    "detectFaces": false
+    "detectFaces": true
   }
 }

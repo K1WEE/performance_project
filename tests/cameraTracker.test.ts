@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateHeadTop, normalizeFaceBox } from '../client/src/lib/cameraTracker';
+import { estimateHeadTop, normalizeFaceBox, syncMl5VideoDimensions } from '../client/src/lib/cameraTracker';
 
 describe('normalizeFaceBox', () => {
   const box = { originX: 64, originY: 48, width: 128, height: 96 };
@@ -39,5 +39,14 @@ describe('estimateHeadTop', () => {
 
   it('returns null with no usable keypoints', () => {
     expect(estimateHeadTop({})).toBeNull();
+  });
+});
+
+describe('syncMl5VideoDimensions', () => {
+  it('sets video.width and video.height from intrinsic videoWidth/videoHeight so ml5 does not zero keypoints', () => {
+    const video = { videoWidth: 640, videoHeight: 480, width: 0, height: 0 };
+    expect(syncMl5VideoDimensions(video)).toEqual({ vw: 640, vh: 480 });
+    expect(video.width).toBe(640);
+    expect(video.height).toBe(480);
   });
 });
