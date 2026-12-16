@@ -15,7 +15,7 @@ const CARDS = [
     href: '/wall',
     title: 'Wall Projector Output',
     badge: 'Monitor 2 • กำแพง',
-    desc: 'จอกำแพง Fullscreen: ภาพ/วิดีโอพื้นหลัง + Tactical HUD (HP/Water/Hunger/Health/Arsenic) + กราฟโหวต %',
+    desc: 'จอกำแพง Fullscreen: ภาพ/วิดีโอพื้นหลัง + Tactical HUD (HP/Water/Hunger/Arsenic) + กราฟโหวต %',
     icon: <Monitor className="w-6 h-6 text-amber-600" aria-hidden="true" />,
     accent: 'border-amber-200 hover:border-amber-500',
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',

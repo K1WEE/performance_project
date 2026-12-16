@@ -8,7 +8,7 @@ import type {
 } from './types';
 
 export const WALL_BOX_META: Array<{ key: WallBoxKey; label: string; hint: string }> = [
-  { key: 'telemetry', label: 'กล่องค่าสถานะ (ซ้ายบน)', hint: 'HP / Water / Hunger / Health' },
+  { key: 'telemetry', label: 'กล่องค่าสถานะ (ซ้ายบน)', hint: 'HP / Water / Hunger' },
   { key: 'clock', label: 'กล่อง Day + เวลา (ขวาบน)', hint: 'รวมหลอดสารหนู' },
   { key: 'qrBadge', label: 'กล่อง QR เล็ก (ขวาบน)', hint: 'แสดงเมื่อเปิด QR มุมจอ' },
   { key: 'vote', label: 'กล่องผลโหวต (กลางจอ)', hint: 'ซ่อนแล้วมือถือยังโหวตได้' },
@@ -19,7 +19,6 @@ export const STAT_BAR_META: Array<{ key: StatKey; label: string }> = [
   { key: 'hp', label: 'HP' },
   { key: 'water', label: 'Water' },
   { key: 'hunger', label: 'Hunger' },
-  { key: 'health', label: 'Health' },
   { key: 'arsenic', label: 'สารหนู (Arsenic)' },
 ];
 

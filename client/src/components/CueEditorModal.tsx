@@ -635,8 +635,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           onUploadMedia={onUploadMedia}
                         />
                       </div>
-                      <div className="grid grid-cols-5 gap-2 text-xs">
-                        {(['hp', 'water', 'hunger', 'health', 'arsenic'] as const).map((k) => (
+                      <div className="grid grid-cols-4 gap-2 text-xs">
+                        {(['hp', 'water', 'hunger', 'arsenic'] as const).map((k) => (
                           <div key={k}>
                             <label className="block text-[10px] font-mono uppercase text-slate-600 mb-0.5 font-bold">
                               Δ {k}

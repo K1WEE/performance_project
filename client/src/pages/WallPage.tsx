@@ -10,7 +10,6 @@ import {
   MapPin,
   Maximize,
   Radio,
-  ShieldPlus,
   Skull,
   Square as SquareIcon,
   Triangle,
@@ -52,12 +51,6 @@ const STAT_META: Array<{
     label: 'HUNGER',
     barClass: 'from-amber-600 to-amber-400',
     icon: <Utensils className="w-5 h-5 text-amber-600" strokeWidth={2.2} aria-hidden="true" />,
-  },
-  {
-    key: 'health',
-    label: 'HEALTH',
-    barClass: 'from-emerald-600 to-teal-400',
-    icon: <ShieldPlus className="w-5 h-5 text-emerald-600" strokeWidth={2.2} aria-hidden="true" />,
   },
 ];
 
@@ -312,7 +305,7 @@ export const WallPage: React.FC = () => {
               <HudBox
                 boxStyle={telemetryBox}
                 className={`w-80 rounded-2xl ${telemetryBox.frameSrc ? 'px-7 py-6' : 'p-5'}`}
-                panelClassName={stats.hp <= 25 || stats.health <= 25 ? 'hud-panel-danger' : ''}
+                panelClassName={stats.hp <= 25 ? 'hud-panel-danger' : ''}
               >
                 <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-slate-200">
                   <div className="flex items-center gap-2">

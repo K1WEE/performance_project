@@ -18,6 +18,10 @@ import {
   GripVertical,
   HeartPulse,
   Music2,
+  PanelLeft,
+  PanelLeftClose,
+  PanelRight,
+  PanelRightClose,
   Play,
   Plus,
   QrCode,
@@ -66,7 +70,6 @@ const STAT_LIST: Array<{ key: StatKey; label: string; color: string; accent: str
   { key: 'hp', label: 'HP', color: 'text-rose-700', accent: 'accent-rose-600' },
   { key: 'water', label: 'Water', color: 'text-sky-700', accent: 'accent-sky-600' },
   { key: 'hunger', label: 'Hunger', color: 'text-amber-700', accent: 'accent-amber-600' },
-  { key: 'health', label: 'Health', color: 'text-emerald-700', accent: 'accent-emerald-600' },
   { key: 'arsenic', label: 'Arsenic', color: 'text-red-700', accent: 'accent-red-600' },
 ];
 
@@ -91,6 +94,8 @@ const QUICK_SFX: Array<{ sfx: SfxName; label: string; icon: React.ReactNode }> =
 export const OperatorPage: React.FC = () => {
   const { socket, connected, state, lastSfx } = useShowSocket('operator');
   const [rightTab, setRightTab] = useState<RightTab>('camera');
+  const [showLeftPanel, setShowLeftPanel] = useState(true);
+  const [showRightPanel, setShowRightPanel] = useState(true);
   const [warpTarget, setWarpTarget] = useState<'wall' | 'floor'>('floor');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [publicUrlInput, setPublicUrlInput] = useState('');
@@ -551,6 +556,38 @@ export const OperatorPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+            <button
+              onClick={() => setShowLeftPanel((v) => !v)}
+              aria-pressed={showLeftPanel}
+              title={showLeftPanel ? 'ซ่อนแถบ Cue List ด้านซ้าย' : 'แสดงแถบ Cue List ด้านซ้าย'}
+              className={`text-xs font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors ${
+                showLeftPanel
+                  ? 'bg-white text-sky-800 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <PanelLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">Cues</span>
+            </button>
+            <button
+              onClick={() => setShowRightPanel((v) => !v)}
+              aria-pressed={showRightPanel}
+              title={showRightPanel ? 'ซ่อนแถบ Camera / Setup ด้านขวา' : 'แสดงแถบ Camera / Setup ด้านขวา'}
+              className={`text-xs font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors ${
+                showRightPanel
+                  ? 'bg-white text-sky-800 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">Panel</span>
+              {cameraActive && !showRightPanel && (
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-label="Camera active" />
+              )}
+            </button>
+          </div>
+
           <button
             onClick={() => window.open('/wall', '_blank', 'width=1280,height=720')}
             className="text-xs font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-slate-800 transition-colors"
@@ -629,7 +666,13 @@ export const OperatorPage: React.FC = () => {
       {/* MAIN 3-COLUMN WORKSPACE */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
         {/* LEFT COLUMN: CUE LIST (3 cols) */}
-        <section className="lg:col-span-3 border-r border-slate-200 bg-white flex flex-col overflow-hidden">
+        <section
+          className={
+            showLeftPanel
+              ? 'lg:col-span-3 border-r border-slate-200 bg-white flex flex-col overflow-hidden'
+              : 'hidden'
+          }
+        >
           <div className="p-3.5 border-b border-slate-200 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-700">
@@ -667,6 +710,14 @@ export const OperatorPage: React.FC = () => {
                   title="รีเซ็ตโชว์กลับไปเริ่ม Cue 1"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  onClick={() => setShowLeftPanel(false)}
+                  aria-label="ซ่อนแถบ Cue List"
+                  title="ซ่อนแถบ Cue List"
+                  className="inline-flex text-xs bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 p-1.5 rounded-md transition-colors"
+                >
+                  <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -810,8 +861,18 @@ export const OperatorPage: React.FC = () => {
           </div>
         </section>
 
-        {/* CENTER COLUMN: LIVE VOTE, FLOOR OVERRIDE & STATS (5 cols) */}
-        <section className="lg:col-span-5 border-r border-slate-200 overflow-y-auto p-4 space-y-4 bg-[#f1f5f9]">
+        {/* CENTER COLUMN: LIVE VOTE, FLOOR OVERRIDE & STATS */}
+        <section
+          className={`${
+            showLeftPanel && showRightPanel
+              ? 'lg:col-span-5 border-r border-slate-200'
+              : showLeftPanel
+              ? 'lg:col-span-9'
+              : showRightPanel
+              ? 'lg:col-span-8 border-r border-slate-200'
+              : 'lg:col-span-12'
+          } overflow-y-auto p-4 space-y-4 bg-[#f1f5f9]`}
+        >
           {/* Active Cue + Next Up */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3.5 shadow-sm">
             <div className="flex items-start justify-between gap-3">
@@ -1081,37 +1142,53 @@ export const OperatorPage: React.FC = () => {
           </div>
         </section>
 
-        {/* RIGHT COLUMN: CAMERA (4 MODES), WARPING & QR (4 cols) */}
-        <section className="lg:col-span-4 bg-white flex flex-col overflow-hidden">
-          <div
-            role="tablist"
-            aria-label="Stage setup panels"
-            className="grid grid-cols-3 border-b border-slate-200 text-xs font-display font-bold tracking-wider"
-          >
-            {(
-              [
-                ['camera', 'Camera', Camera],
-                ['warp', 'Warping', Grid],
-                ['network', 'QR & Net', QrCode],
-              ] as const
-            ).map(([tabId, label, Icon]) => {
-              const selected = rightTab === tabId;
-              return (
-                <button
-                  key={tabId}
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setRightTab(tabId)}
-                  className={`py-3 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-                    selected
-                      ? 'border-sky-600 text-sky-800 bg-sky-50/80'
-                      : 'border-transparent text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
-                </button>
-              );
-            })}
+        {/* RIGHT COLUMN: CAMERA (4 MODES), WARPING & QR (4 cols) — kept mounted when hidden so camera tracking stays live */}
+        <section
+          className={
+            showRightPanel
+              ? 'lg:col-span-4 bg-white flex flex-col overflow-hidden'
+              : 'hidden'
+          }
+        >
+          <div className="flex items-stretch border-b border-slate-200">
+            <div
+              role="tablist"
+              aria-label="Stage setup panels"
+              className="flex-1 grid grid-cols-3 text-xs font-display font-bold tracking-wider"
+            >
+              {(
+                [
+                  ['camera', 'Camera', Camera],
+                  ['warp', 'Warping', Grid],
+                  ['network', 'QR & Net', QrCode],
+                ] as const
+              ).map(([tabId, label, Icon]) => {
+                const selected = rightTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setRightTab(tabId)}
+                    className={`py-3 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
+                      selected
+                        ? 'border-sky-600 text-sky-800 bg-sky-50/80'
+                        : 'border-transparent text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setShowRightPanel(false)}
+              aria-label="ซ่อนแถบ Camera / Setup"
+              title="ซ่อนแถบด้านขวา (กล้องยังทำงานต่อได้)"
+              className="inline-flex items-center justify-center px-2.5 border-l border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            >
+              <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
