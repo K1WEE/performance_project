@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Eye, EyeOff, ListOrdered, ScanFace } from 'lucide-react';
 import type { FollowPersonUpdate, SceneCue, TrackingMode } from '@shared/types';
-import { isFollowObjectVisible } from '@shared/follow';
+import { isFollowObjectVisible, shouldHideFollowWhenOutOfFrame } from '@shared/follow';
 import { getSocket } from '../lib/socket';
 import { FollowObjectVisual } from './FollowObjectsLayer';
 
@@ -56,9 +56,14 @@ export const FollowControlPanel: React.FC<FollowControlPanelProps> = ({
   return (
     <div className="space-y-2.5 text-[11px]">
       <div className="flex items-center justify-between gap-2">
-        <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-violet-300 flex items-center gap-1">
+        <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
           <ScanFace className="w-3.5 h-3.5" aria-hidden="true" />
-          FOLLOW ({config?.display ?? 'wall'})
+          <span>FOLLOW ({config?.display ?? 'wall'})</span>
+          {shouldHideFollowWhenOutOfFrame(config) && (
+            <span className="text-[9px] bg-violet-950/80 border border-violet-700/60 text-violet-200 px-1.5 py-0.5 rounded normal-case font-sans">
+              Auto-hide ขอบเฟรม
+            </span>
+          )}
         </div>
         <span className="text-[10px] font-mono font-bold text-[#cfd5e3] tabular-nums">
           {assigned.size}/{config?.objects.length ?? 0} คน

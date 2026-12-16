@@ -1,9 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import type { FollowCueSettings, FollowObject, FollowPersonUpdate } from '@shared/types';
-import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
+import {
+  FOLLOW_PLACEHOLDER_COLORS,
+  isFollowObjectInFrame,
+  isFollowObjectVisible,
+  shouldHideFollowWhenOutOfFrame,
+} from '@shared/follow';
 import { getSocket } from '../lib/socket';
 
-/** No camera update for this long = nobody is tracked, objects drift back to their start position */
+/** No camera update for this long = nobody is tracked */
 const PEOPLE_STALE_MS = 1000;
 /** Approach rates (per second) for the exponential smoothing */
 const RETURN_HOME_RATE = 3;
@@ -11,6 +16,9 @@ const FOLLOW_RATE_START = 2;
 const FOLLOW_RATE_FULL = 16;
 /** Time to ramp from a gentle glide (leaving the start position) to tight following */
 const FOLLOW_EASE_IN_MS = 600;
+/** Hysteresis margins: hide right before clipping (1%), reappear once comfortably inside (2.5%) */
+const EDGE_HIDE_MARGIN = 0.01;
+const EDGE_SHOW_MARGIN = 0.025;
 
 /** The object itself: uploaded image, or a numbered placeholder until one is attached. */
 export const FollowObjectVisual: React.FC<{ obj: FollowObject; index: number }> = ({ obj, index }) => {
@@ -49,11 +57,13 @@ interface ObjectMotion {
   followSince: number;
   startX: number;
   startY: number;
+  autoVisible: boolean;
 }
 
 /**
  * Full-size overlay that places each follow object at its start position and moves it with the
- * person assigned to it. Positions are written straight to the DOM every animation frame.
+ * person assigned to it. Positions and auto-hide edge visibility are written straight to the DOM
+ * every animation frame for smooth 60fps updates.
  */
 export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
   cueId,
@@ -62,10 +72,12 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
   showPeople = false,
   className = '',
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const peopleRef = useRef<{ people: FollowPersonUpdate[]; timestamp: number }>({ people: [], timestamp: 0 });
   const configRef = useRef(config);
   configRef.current = config;
   const elementsRef = useRef(new Map<string, HTMLDivElement>());
+  const autoWrapRef = useRef(new Map<string, HTMLDivElement>());
   const motionRef = useRef(new Map<string, ObjectMotion>());
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -81,7 +93,7 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
     };
   }, []);
 
-  // A new cue starts every object from its start position again
+  // A new cue starts every object fresh from its start position
   useEffect(() => {
     motionRef.current.clear();
   }, [cueId]);
@@ -90,20 +102,38 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
     let raf = 0;
     let last = performance.now();
 
+    const applyAutoVis = (wrap: HTMLDivElement | undefined, shown: boolean) => {
+      if (!wrap) return;
+      wrap.style.opacity = shown ? '1' : '0';
+      wrap.style.transform = shown ? 'scale(1)' : 'scale(0.75)';
+    };
+
     const tick = (now: number) => {
       const dt = Math.min(100, now - last);
       last = now;
       const cfg = configRef.current;
+      const autoHideEnabled = shouldHideFollowWhenOutOfFrame(cfg);
+      const containerH = containerRef.current?.clientHeight || 0;
       const payload = peopleRef.current;
       const people = Date.now() - payload.timestamp < PEOPLE_STALE_MS ? payload.people : [];
 
       for (const obj of cfg.objects) {
         const el = elementsRef.current.get(obj.id);
         if (!el) continue;
+        const wrap = autoWrapRef.current.get(obj.id);
         let m = motionRef.current.get(obj.id);
         if (!m) {
-          m = { x: obj.homeX, y: obj.homeY, trackId: null, followSince: now, startX: 0, startY: 0 };
+          m = {
+            x: obj.homeX,
+            y: obj.homeY,
+            trackId: null,
+            followSince: now,
+            startX: 0,
+            startY: 0,
+            autoVisible: !autoHideEnabled,
+          };
           motionRef.current.set(obj.id, m);
+          applyAutoVis(wrap, m.autoVisible);
         }
 
         const person = people.find((p) => p.objectId === obj.id);
@@ -128,6 +158,39 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
           rate = FOLLOW_RATE_START + (FOLLOW_RATE_FULL - FOLLOW_RATE_START) * ease;
         } else {
           m.trackId = null;
+        }
+
+        if (autoHideEnabled) {
+          const widthNorm = obj.widthPercent / 100;
+          // offsetHeight is layout height (unaffected by CSS transform scale)
+          const heightNorm =
+            containerH > 0 && el.offsetHeight > 0
+              ? el.offsetHeight / containerH
+              : widthNorm * 0.45;
+
+          const margin = m.autoVisible ? EDGE_HIDE_MARGIN : EDGE_SHOW_MARGIN;
+          const shouldShow =
+            Boolean(person) &&
+            isFollowObjectInFrame({
+              x: targetX,
+              y: targetY,
+              widthNorm,
+              heightNorm,
+              margin,
+            });
+
+          if (shouldShow && !m.autoVisible) {
+            // Re-entering frame: snap right onto the person before fading/popping in
+            m.x = targetX;
+            m.y = targetY;
+          }
+          if (shouldShow !== m.autoVisible) {
+            m.autoVisible = shouldShow;
+            applyAutoVis(wrap, shouldShow);
+          }
+        } else if (!m.autoVisible) {
+          m.autoVisible = true;
+          applyAutoVis(wrap, true);
         }
 
         const k = 1 - Math.exp((-rate * dt) / 1000);
@@ -171,15 +234,18 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const initialAutoHide = shouldHideFollowWhenOutOfFrame(config);
+
   return (
     <div
+      ref={containerRef}
       className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
       style={{ containerType: 'inline-size' }}
       aria-hidden="true"
     >
       {showPeople && <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />}
       {config.objects.map((obj, index) => {
-        const visible = isFollowObjectVisible(obj, visibility);
+        const manualVisible = isFollowObjectVisible(obj, visibility);
         return (
           <div
             key={obj.id}
@@ -190,12 +256,26 @@ export const FollowObjectsLayer: React.FC<FollowObjectsLayerProps> = ({
             className="absolute -translate-x-1/2 -translate-y-full"
             style={{ left: `${obj.homeX * 100}%`, top: `${obj.homeY * 100}%`, width: `${obj.widthPercent}%` }}
           >
+            {/* Outer: Operator manual eye toggle */}
             <div
               className={`origin-bottom transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
-                visible ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
+                manualVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
               }`}
             >
-              <FollowObjectVisual obj={obj} index={index} />
+              {/* Inner: Auto-hide when untracked or nearing frame edge */}
+              <div
+                ref={(el) => {
+                  if (el) autoWrapRef.current.set(obj.id, el);
+                  else autoWrapRef.current.delete(obj.id);
+                }}
+                className="origin-bottom transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                style={{
+                  opacity: initialAutoHide ? 0 : 1,
+                  transform: initialAutoHide ? 'scale(0.75)' : 'scale(1)',
+                }}
+              >
+                <FollowObjectVisual obj={obj} index={index} />
+              </div>
             </div>
           </div>
         );

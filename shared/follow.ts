@@ -23,6 +23,7 @@ export function createDefaultFollowConfig(): FollowCueSettings {
   return {
     display: 'wall',
     followStyle: 'attach',
+    hideWhenOutOfFrame: true,
     objects: [0, 1, 2].map((i) => createFollowObject(i, 3)),
   };
 }
@@ -32,4 +33,34 @@ export function isFollowObjectVisible(
   overrides: Record<string, boolean> | undefined
 ): boolean {
   return overrides?.[obj.id] ?? obj.visibleOnEnter;
+}
+
+/** Auto-hide when untracked or nearing frame edges (enabled by default unless explicitly false). */
+export function shouldHideFollowWhenOutOfFrame(config: FollowCueSettings | undefined): boolean {
+  return config?.hideWhenOutOfFrame !== false;
+}
+
+/**
+ * Checks whether a follow object anchored at bottom-center (x, y) fits completely inside the frame
+ * with at least `margin` clearance on all 4 edges (prevents clipping as a person approaches the edge).
+ */
+export function isFollowObjectInFrame(params: {
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  margin?: number;
+}): boolean {
+  const margin = params.margin ?? 0.01;
+  const halfW = params.widthNorm / 2;
+  const left = params.x - halfW;
+  const right = params.x + halfW;
+  const top = params.y - params.heightNorm;
+  const bottom = params.y;
+  return (
+    left >= margin &&
+    right <= 1 - margin &&
+    top >= margin &&
+    bottom <= 1 - margin
+  );
 }

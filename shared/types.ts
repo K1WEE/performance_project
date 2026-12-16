@@ -69,6 +69,8 @@ export type FollowStyle = 'attach' | 'relative';
 export interface FollowCueSettings {
   display: 'wall' | 'floor';
   followStyle: FollowStyle;
+  /** Auto-hide each object when nobody is tracked or the object is about to clip/leave the frame (default: true) */
+  hideWhenOutOfFrame?: boolean;
   /** Ordered: 1st person to enter gets objects[0], 2nd gets objects[1], ... */
   objects: FollowObject[];
 }

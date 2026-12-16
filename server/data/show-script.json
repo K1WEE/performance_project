@@ -71,30 +71,30 @@
             "id": "follow-1797343630297-nukew",
             "label": "ตัวละคร 1",
             "src": "/media/1797408624936_minecraft_hearts_lost_2.png",
-            "homeX": 0.1696258516239571,
-            "homeY": 0.7371888443932576,
-            "widthPercent": 27,
-            "offsetY": -0.07,
+            "homeX": 0.16840980547076356,
+            "homeY": 0.8378801465551481,
+            "widthPercent": 22,
+            "offsetY": -0.05,
             "visibleOnEnter": true
           },
           {
             "id": "follow-1797346318741-o3r22",
             "label": "ตัวละคร 2",
             "src": "/media/1797408631632_minecraft_hearts_lost_2.png",
-            "homeX": 0.47005453651583856,
-            "homeY": 0.7083493136695964,
-            "widthPercent": 27,
-            "offsetY": -0.15,
+            "homeX": 0.48157162479230525,
+            "homeY": 0.840840515278445,
+            "widthPercent": 22,
+            "offsetY": -0.05,
             "visibleOnEnter": true
           },
           {
             "id": "follow-1797346320346-mfrlm",
             "label": "ตัวละคร 3",
             "src": "/media/1797408637494_minecraft_hearts_lost_1.png",
-            "homeX": 0.8067220990224936,
-            "homeY": 0.687326772766661,
-            "widthPercent": 27,
-            "offsetY": -0.16,
+            "homeX": 0.8104197277324949,
+            "homeY": 0.8550366772412714,
+            "widthPercent": 22,
+            "offsetY": -0.05,
             "visibleOnEnter": true
           }
         ]
@@ -200,6 +200,35 @@
       }
     },
     {
+      "id": "cue-1797409383535",
+      "title": "กติกา",
+      "day": 0,
+      "timeLabel": "18:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/1797413489255__JPG.jpg",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {}
+      }
+    },
+    {
       "id": "cue-1797350689111",
       "title": "Day 1 Vote: เลือกสถานที่",
       "day": 1,
@@ -270,12 +299,25 @@
       "floorSettings": {
         "riverContamination": 20,
         "fishCount": 8,
-        "fishingActive": false,
+        "fishingActive": true,
         "fishRewardDelta": {
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "hidden": true
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          }
+        }
+      }
     },
     {
       "id": "cue-1797350903071",
@@ -326,6 +368,25 @@
             }
           }
         ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "hidden": true
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "qrBadge": {
+            "hidden": true
+          },
+          "vote": {
+            "hidden": true
+          }
+        }
       }
     },
     {
@@ -345,9 +406,9 @@
         "alertLevel": "none"
       },
       "floorSettings": {
-        "riverContamination": 20,
+        "riverContamination": 87,
         "fishCount": 8,
-        "fishingActive": false,
+        "fishingActive": true,
         "fishRewardDelta": {
           "hunger": 15
         }

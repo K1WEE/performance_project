@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Trash2, Upload } from 'lucide-react';
 import type { FollowCueSettings, FollowObject, MediaAsset } from '@shared/types';
-import { createFollowObject, MAX_FOLLOW_OBJECTS } from '@shared/follow';
+import { createFollowObject, MAX_FOLLOW_OBJECTS, shouldHideFollowWhenOutOfFrame } from '@shared/follow';
 import { FollowObjectVisual } from './FollowObjectsLayer';
 
 interface FollowEditorSectionProps {
@@ -97,6 +97,19 @@ export const FollowEditorSection: React.FC<FollowEditorSectionProps> = ({
           </select>
         </div>
       </div>
+      <label className="flex items-center gap-2 cursor-pointer bg-[#1b1d24] border border-[#323746] rounded-lg px-3 py-2 text-xs">
+        <input
+          type="checkbox"
+          checked={shouldHideFollowWhenOutOfFrame(config)}
+          onChange={(e) => onChange({ ...config, hideWhenOutOfFrame: e.target.checked })}
+          className="w-4 h-4 accent-violet-500"
+        />
+        <span className="text-[#eceff6] font-semibold">
+          ซ่อนอัตโนมัติเมื่อไม่มีคน หรือภาพกำลังจะหลุดขอบเฟรม
+        </span>
+        <span className="text-[#8a92a6]">(กลับมาแสดงทันทีเมื่อคนเดินเข้าเฟรม)</span>
+      </label>
+
       <p className="text-[11px] text-[#98a0b3] leading-relaxed">
         คนที่เดินเข้ากล้องเป็นคนแรกได้ Object ลำดับที่ 1, คนที่สองได้ลำดับที่ 2 ไปเรื่อยๆ — ถ้าคนออกจากกล้อง
         Object จะกลับไปที่จุดเริ่มต้น และคนต่อไปที่เข้ามาจะได้ Object นั้นแทน
