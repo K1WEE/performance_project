@@ -1,4 +1,5 @@
 import type {
+  ActiveTransitionEvent,
   AudioTarget,
   CalibrationConfig,
   ConnectedClientsInfo,
@@ -9,6 +10,8 @@ import type {
   ShowRuntimeState,
   ShowScript,
   StatDeltaEvent,
+  TransitionConfig,
+  TransitionType,
   VoteRuntimeState,
 } from '../shared/types';
 import { DEFAULT_CALIBRATION, DEFAULT_SHOW_SCRIPT } from '../shared/defaultShow';
@@ -40,6 +43,8 @@ export class ShowEngine {
   private showQrBadge = true;
   private audioTarget: AudioTarget = 'wall';
   private masterVolume = 0.85;
+  private transition: TransitionConfig = { type: 'fade', durationMs: 300 };
+  private lastTransition: ActiveTransitionEvent | null = null;
   private followVisibility: Record<string, boolean> = {};
   private clients: ConnectedClientsInfo = {
     operators: 0,
@@ -84,6 +89,8 @@ export class ShowEngine {
       showQrBadge: this.showQrBadge,
       audioTarget: this.audioTarget,
       masterVolume: this.masterVolume,
+      transition: { ...this.transition },
+      lastTransition: this.lastTransition ? { ...this.lastTransition } : null,
       followVisibility: { ...this.followVisibility },
       clients: { ...this.clients },
       network: { ...this.network },
@@ -139,6 +146,17 @@ export class ShowEngine {
     this.emitState();
   }
 
+  public setTransitionConfig(config: Partial<TransitionConfig>): void {
+    const validTypes: TransitionType[] = ['cut', 'fade', 'fade_to_black'];
+    if (config.type && validTypes.includes(config.type)) {
+      this.transition.type = config.type;
+    }
+    if (typeof config.durationMs === 'number' && Number.isFinite(config.durationMs)) {
+      this.transition.durationMs = Math.max(0, Math.min(5000, Math.round(config.durationMs)));
+    }
+    this.emitState();
+  }
+
   public resetShow(): void {
     this.clearVoteTimer();
     this.currentCueIndex = 0;
@@ -153,13 +171,34 @@ export class ShowEngine {
     this.emitState();
   }
 
-  public goToCueByIndex(index: number, applyEnterDelta = true): SceneCue {
+  public goToCueByIndex(
+    index: number,
+    applyEnterDelta = true,
+    transitionOverride?: Partial<TransitionConfig>
+  ): SceneCue {
     const clamped = Math.max(0, Math.min(index, this.script.cues.length - 1));
     this.clearVoteTimer();
     this.currentCueIndex = clamped;
     this.fishCaughtCount = 0;
     this.followVisibility = {};
     const cue = this.script.cues[clamped];
+
+    const validTypes: TransitionType[] = ['cut', 'fade', 'fade_to_black'];
+    const effectiveType =
+      transitionOverride?.type && validTypes.includes(transitionOverride.type)
+        ? transitionOverride.type
+        : this.transition.type;
+    const effectiveDuration =
+      typeof transitionOverride?.durationMs === 'number' && Number.isFinite(transitionOverride.durationMs)
+        ? Math.max(0, Math.min(5000, Math.round(transitionOverride.durationMs)))
+        : this.transition.durationMs;
+
+    this.lastTransition = {
+      type: effectiveType,
+      durationMs: effectiveType === 'cut' ? 0 : effectiveDuration,
+      seq: ++this.eventSeq,
+      startedAt: Date.now(),
+    };
 
     // Reset vote state when changing cue
     this.vote = null;
@@ -182,20 +221,24 @@ export class ShowEngine {
     return cue;
   }
 
-  public goToCueById(cueId: string, applyEnterDelta = true): SceneCue | null {
+  public goToCueById(
+    cueId: string,
+    applyEnterDelta = true,
+    transitionOverride?: Partial<TransitionConfig>
+  ): SceneCue | null {
     const idx = this.script.cues.findIndex((c) => c.id === cueId);
     if (idx === -1) return null;
-    return this.goToCueByIndex(idx, applyEnterDelta);
+    return this.goToCueByIndex(idx, applyEnterDelta, transitionOverride);
   }
 
-  public nextCue(): SceneCue {
+  public nextCue(transitionOverride?: Partial<TransitionConfig>): SceneCue {
     const nextIdx = Math.min(this.currentCueIndex + 1, this.script.cues.length - 1);
-    return this.goToCueByIndex(nextIdx, true);
+    return this.goToCueByIndex(nextIdx, true, transitionOverride);
   }
 
-  public prevCue(): SceneCue {
+  public prevCue(transitionOverride?: Partial<TransitionConfig>): SceneCue {
     const prevIdx = Math.max(this.currentCueIndex - 1, 0);
-    return this.goToCueByIndex(prevIdx, false);
+    return this.goToCueByIndex(prevIdx, false, transitionOverride);
   }
 
   /** Live show/hide of the current cue's follow objects; omit objectId to apply to all of them. */

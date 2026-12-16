@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { ShowRuntimeState, SfxName, TrackingPointer, VoteRuntimeState } from '@shared/types';
+import type {
+  FishSnapshot,
+  ShowRuntimeState,
+  SfxName,
+  TrackingPointer,
+  VoteRuntimeState,
+} from '@shared/types';
 
 export type ClientRole = 'operator' | 'wall' | 'floor' | 'voter';
 
@@ -38,6 +44,10 @@ export function useShowSocket(role: ClientRole) {
     count: number;
     timestamp: number;
   } | null>(null);
+  const [syncedFish, setSyncedFish] = useState<{
+    fish: FishSnapshot[];
+    timestamp: number;
+  }>({ fish: [], timestamp: 0 });
 
   useEffect(() => {
     const onConnect = () => {
@@ -79,6 +89,10 @@ export function useShowSocket(role: ClientRole) {
       setLastWallFishEffect(payload);
     };
 
+    const onFishState = (payload: { fish: FishSnapshot[]; timestamp: number }) => {
+      setSyncedFish(payload);
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('state:sync', onStateSync);
@@ -87,6 +101,7 @@ export function useShowSocket(role: ClientRole) {
     socket.on('floor:pointers', onFloorPointers);
     socket.on('floor:forceCatch', onForceCatch);
     socket.on('wall:fishCaughtEffect', onWallFishEffect);
+    socket.on('floor:fishState', onFishState);
 
     if (socket.connected) {
       socket.emit('client:register', { role });
@@ -101,6 +116,7 @@ export function useShowSocket(role: ClientRole) {
       socket.off('floor:pointers', onFloorPointers);
       socket.off('floor:forceCatch', onForceCatch);
       socket.off('wall:fishCaughtEffect', onWallFishEffect);
+      socket.off('floor:fishState', onFishState);
     };
   }, [socket, role]);
 
@@ -112,5 +128,6 @@ export function useShowSocket(role: ClientRole) {
     floorPointers,
     lastForceCatch,
     lastWallFishEffect,
+    syncedFish,
   };
 }

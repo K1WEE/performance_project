@@ -9,12 +9,14 @@ import { Server as SocketIOServer } from 'socket.io';
 import type {
   AudioTarget,
   CalibrationConfig,
+  FishSnapshot,
   FollowPersonUpdate,
   GameStats,
   NetworkInfo,
   SfxName,
   ShowScript,
   TrackingPointer,
+  TransitionConfig,
 } from '../shared/types';
 import { ShowEngine } from './showEngine';
 import {
@@ -231,16 +233,33 @@ io.on('connection', (socket) => {
   });
 
   // Operator Show Controls
-  socket.on('operator:goToCue', (payload: { index?: number; cueId?: string; applyEnterDelta?: boolean }) => {
-    if (typeof payload?.cueId === 'string') {
-      engine.goToCueById(payload.cueId, payload.applyEnterDelta ?? true);
-    } else if (typeof payload?.index === 'number') {
-      engine.goToCueByIndex(payload.index, payload.applyEnterDelta ?? true);
+  socket.on(
+    'operator:goToCue',
+    (payload: {
+      index?: number;
+      cueId?: string;
+      applyEnterDelta?: boolean;
+      transition?: Partial<TransitionConfig>;
+    }) => {
+      if (typeof payload?.cueId === 'string') {
+        engine.goToCueById(payload.cueId, payload.applyEnterDelta ?? true, payload.transition);
+      } else if (typeof payload?.index === 'number') {
+        engine.goToCueByIndex(payload.index, payload.applyEnterDelta ?? true, payload.transition);
+      }
+    }
+  );
+
+  socket.on('operator:nextCue', (payload?: { transition?: Partial<TransitionConfig> }) =>
+    engine.nextCue(payload?.transition)
+  );
+  socket.on('operator:prevCue', (payload?: { transition?: Partial<TransitionConfig> }) =>
+    engine.prevCue(payload?.transition)
+  );
+  socket.on('operator:setTransitionConfig', (payload?: Partial<TransitionConfig>) => {
+    if (payload) {
+      engine.setTransitionConfig(payload);
     }
   });
-
-  socket.on('operator:nextCue', () => engine.nextCue());
-  socket.on('operator:prevCue', () => engine.prevCue());
   socket.on('operator:resetShow', () => engine.resetShow());
 
   socket.on('operator:adjustStats', (payload: { delta: Partial<GameStats>; label?: string }) => {
@@ -338,6 +357,12 @@ io.on('connection', (socket) => {
       y: typeof payload?.y === 'number' ? payload.y : 0.5,
       timestamp: Date.now(),
     });
+  });
+
+  // Live swimming fish positions from Floor Projector -> Operator previews (~18fps)
+  socket.on('floor:fishState', (payload?: { fish?: FishSnapshot[] }) => {
+    const fish = Array.isArray(payload?.fish) ? payload.fish.slice(0, 40) : [];
+    io.volatile.emit('floor:fishState', { fish, timestamp: Date.now() });
   });
 
   // Floor reports a fish caught!

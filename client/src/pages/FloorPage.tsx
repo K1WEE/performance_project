@@ -52,6 +52,7 @@ export const FloorPage: React.FC = () => {
         warp={state.calibration.floorWarp}
         label="FLOOR PROJECTOR"
         blackout={state.blackout}
+        transition={state.lastTransition}
       >
         <FloorRiverCanvas
           floorSettings={state.currentCue.floorSettings}
@@ -60,6 +61,9 @@ export const FloorPage: React.FC = () => {
           forceCatchEvent={lastForceCatch}
           onFishCaught={(payload) => {
             socket.emit('floor:fishCaught', payload);
+          }}
+          onFishState={(fish) => {
+            socket.volatile.emit('floor:fishState', { fish });
           }}
         />
 

@@ -70,31 +70,31 @@
           {
             "id": "follow-1797343630297-nukew",
             "label": "ตัวละคร 1",
-            "src": "/media/1797347261371__1_.png",
-            "homeX": 0.16283861728055135,
-            "homeY": 0.643410563850271,
-            "widthPercent": 12,
-            "offsetY": -0.02,
+            "src": "/media/1797408624936_minecraft_hearts_lost_2.png",
+            "homeX": 0.1696258516239571,
+            "homeY": 0.7371888443932576,
+            "widthPercent": 27,
+            "offsetY": -0.07,
             "visibleOnEnter": true
           },
           {
             "id": "follow-1797346318741-o3r22",
             "label": "ตัวละคร 2",
-            "src": "/media/1797347261371__1_.png",
-            "homeX": 0.4634864732814385,
-            "homeY": 0.5784976294061474,
-            "widthPercent": 12,
-            "offsetY": -0.02,
+            "src": "/media/1797408631632_minecraft_hearts_lost_2.png",
+            "homeX": 0.47005453651583856,
+            "homeY": 0.7083493136695964,
+            "widthPercent": 27,
+            "offsetY": -0.15,
             "visibleOnEnter": true
           },
           {
             "id": "follow-1797346320346-mfrlm",
             "label": "ตัวละคร 3",
-            "src": "/media/1797347414544__2_.png",
-            "homeX": 0.7979976748769074,
-            "homeY": 0.653880317261382,
-            "widthPercent": 24,
-            "offsetY": -0.04,
+            "src": "/media/1797408637494_minecraft_hearts_lost_1.png",
+            "homeX": 0.8067220990224936,
+            "homeY": 0.687326772766661,
+            "widthPercent": 27,
+            "offsetY": -0.16,
             "visibleOnEnter": true
           }
         ]
@@ -352,7 +352,14 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "statBars": {
+          "hp": {
+            "hidden": true
+          }
+        }
+      }
     },
     {
       "id": "cue-1797351761123",
@@ -378,7 +385,14 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "qrBadge": {
+            "hidden": true
+          }
+        }
+      }
     },
     {
       "id": "cue-1797351783667",
@@ -430,6 +444,13 @@
             "imageSrc": "/media/1797351904061_958085185_1740017361029194_2821586689773916910_n.jpg"
           }
         ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "banner": {
+            "hidden": false
+          }
+        }
       }
     },
     {

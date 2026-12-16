@@ -201,11 +201,28 @@ export interface WarpConfig {
   showGrid: boolean;
 }
 
+export type FishStylePreset = 'mekong' | 'catfish' | 'koi' | 'neon' | 'custom';
+
+export interface FishSnapshot {
+  id: number;
+  x: number;     // 0..1
+  y: number;     // 0..1
+  angle: number; // radians
+  size: number;  // base size
+  hue: number;
+  scared: boolean;
+}
+
 export interface FloorRiverLayout {
   leftPercent: number;  // 0..80
   widthPercent: number; // 15..100
   flowSpeed: number;    // 0.2..3.0
   fishHitRadius: number; // 0.04..0.16 (normalized floor radius)
+  fishStyle?: FishStylePreset;
+  fishScale?: number; // 0.5..2.5
+  fishImageSrc?: string;
+  /** Degrees to rotate custom fish image so head aligns with swimming direction */
+  fishImageRotationDeg?: number;
 }
 
 export interface CameraCalibrationConfig {
@@ -254,6 +271,18 @@ export interface ConnectedClientsInfo {
 
 export type AudioTarget = 'wall' | 'operator' | 'muted';
 
+export type TransitionType = 'cut' | 'fade' | 'fade_to_black';
+
+export interface TransitionConfig {
+  type: TransitionType;
+  durationMs: number;
+}
+
+export interface ActiveTransitionEvent extends TransitionConfig {
+  seq: number;
+  startedAt: number;
+}
+
 export interface ShowRuntimeState {
   currentCueIndex: number;
   currentCue: SceneCue;
@@ -266,6 +295,10 @@ export interface ShowRuntimeState {
   showQrBadge: boolean;
   audioTarget: AudioTarget;
   masterVolume: number; // 0..1
+  /** Default transition used when switching cues */
+  transition: TransitionConfig;
+  /** Latest triggered transition event for Wall & Floor visual effects */
+  lastTransition: ActiveTransitionEvent | null;
   /** Live show/hide overrides for the current cue's follow objects (objectId -> visible) */
   followVisibility: Record<string, boolean>;
   clients: ConnectedClientsInfo;

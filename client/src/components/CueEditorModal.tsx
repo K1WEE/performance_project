@@ -162,43 +162,43 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="cue-editor-title"
-      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4"
+      className="obs-theme fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
     >
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl text-slate-900">
+      <div className="bg-[#232630] border border-[#383d4c] rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl text-[#e6e9f0]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="obs-dock-header px-5 py-3.5 rounded-t-xl flex items-center justify-between">
           <div>
-            <h2 id="cue-editor-title" className="font-display text-lg font-bold text-slate-900">
-              แก้ไขฉาก / Cue Editor
+            <h2 id="cue-editor-title" className="font-display text-base font-bold text-white">
+              Scene Properties / แก้ไขฉาก
             </h2>
-            <p className="font-mono text-xs text-slate-500">ID: {draft.id}</p>
+            <p className="font-mono text-[11px] text-[#8a92a6]">ID: {draft.id}</p>
           </div>
           <button
             aria-label="Close cue editor"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            className="p-1.5 rounded text-[#98a0b3] hover:bg-[#353a4a] hover:text-white transition-colors"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-sm">
+        <div className="p-5 overflow-y-auto space-y-4 text-xs bg-[#1b1d24]">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">ชื่อ Cue</label>
+              <label className="block text-[11px] font-semibold text-[#b8c0d4] mb-1">ชื่อ Scene / Cue</label>
               <input
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Day</label>
+              <label className="block text-[11px] font-semibold text-[#b8c0d4] mb-1">Day</label>
               <select
                 value={draft.day}
                 onChange={(e) => setDraft({ ...draft, day: Number(e.target.value) as 0 | 1 | 2 | 3 })}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               >
                 <option value={0}>Day 0 (Lobby)</option>
                 <option value={1}>Day 1</option>
@@ -207,18 +207,18 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">เวลาแสดงบนจอ</label>
+              <label className="block text-[11px] font-semibold text-[#b8c0d4] mb-1">เวลาแสดงบนจอ</label>
               <input
                 value={draft.timeLabel}
                 onChange={(e) => setDraft({ ...draft, timeLabel: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs font-mono"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">โหมดฉาก (Cue Mode)</label>
+              <label className="block text-[11px] font-semibold text-[#b8c0d4] mb-1">โหมดฉาก (Cue Mode)</label>
               <select
                 value={draft.mode}
                 onChange={(e) => {
@@ -233,7 +233,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                   });
                   if (nextMode === 'vote') ensureVoteConfig();
                 }}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               >
                 <option value="lobby">Lobby (หน้าปก + QR ใหญ่)</option>
                 <option value="story">Story (เล่าเรื่อง + HUD)</option>
@@ -244,7 +244,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">ระดับการแจ้งเตือน</label>
+              <label className="block text-[11px] font-semibold text-[#b8c0d4] mb-1">ระดับการแจ้งเตือน</label>
               <select
                 value={draft.overlayText.alertLevel ?? 'none'}
                 onChange={(e) =>
@@ -256,7 +256,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                     },
                   })
                 }
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               >
                 <option value="none">ปกติ (None)</option>
                 <option value="warning">เตือนภัย (Warning - เหลือง)</option>
@@ -280,8 +280,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
           )}
 
           {/* Wall Media & Text */}
-          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <div className="font-display text-xs font-bold uppercase tracking-[0.16em] text-sky-700">
+          <div className="space-y-3 bg-[#232630] border border-[#323746] rounded-lg p-3.5">
+            <div className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[#7da2ff]">
               Wall Projector Media & Overlay
             </div>
             <input
@@ -293,7 +293,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                   overlayText: { ...draft.overlayText, headline: e.target.value },
                 })
               }
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+              className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
             />
             <textarea
               rows={2}
@@ -305,12 +305,12 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                   overlayText: { ...draft.overlayText, subtitle: e.target.value },
                 })
               }
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+              className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
             />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
               <div>
-                <label className="block text-xs text-slate-700 font-medium mb-1">ประเภทพื้นหลัง</label>
+                <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">ประเภทพื้นหลัง</label>
                 <select
                   value={draft.wallMedia.type}
                   onChange={(e) =>
@@ -322,7 +322,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       },
                     })
                   }
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                  className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
                 >
                   <option value="builtin">Built-in Canvas Scene</option>
                   <option value="image">Image (PNG/JPG)</option>
@@ -332,7 +332,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
 
               {draft.wallMedia.type === 'builtin' ? (
                 <div className="md:col-span-2">
-                  <label className="block text-xs text-slate-700 font-medium mb-1">Preset บรรยากาศ</label>
+                  <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">Preset บรรยากาศ</label>
                   <select
                     value={draft.wallMedia.builtinPreset ?? 'day1'}
                     onChange={(e) =>
@@ -344,7 +344,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                         },
                       })
                     }
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                    className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
                   >
                     <option value="lobby">Lobby (แม่น้ำยามเช้า + เรือหางยาว)</option>
                     <option value="day1">Day 1 (แม่น้ำโขงสว่างใสสะอาด)</option>
@@ -356,7 +356,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               ) : (
                 <>
                   <div>
-                    <label className="block text-xs text-slate-700 font-medium mb-1">เลือกไฟล์ที่อัปโหลดไว้</label>
+                    <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">เลือกไฟล์ที่อัปโหลดไว้</label>
                     <select
                       value={draft.wallMedia.src}
                       onChange={(e) =>
@@ -365,7 +365,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           wallMedia: { ...draft.wallMedia, src: e.target.value },
                         })
                       }
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                      className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
                     >
                       <option value="">-- เลือกไฟล์ --</option>
                       {visualAssets.map((a) => (
@@ -375,8 +375,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       ))}
                     </select>
                   </div>
-                  <label className="cursor-pointer bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors">
-                    <Upload className="w-4 h-4" aria-hidden="true" />
+                  <label className="obs-btn-primary cursor-pointer font-bold px-3 py-1.5 rounded flex items-center justify-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                     {uploading ? 'กำลังอัปโหลด...' : 'อัปโหลดภาพ/วิดีโอ'}
                     <input
                       type="file"
@@ -401,15 +401,15 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
           />
 
           {/* Floor River Settings */}
-          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <div className="font-display text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">
+          <div className="space-y-3 bg-[#232630] border border-[#323746] rounded-lg p-3.5">
+            <div className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-400">
               Floor River & Fishing Settings
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="flex justify-between text-xs text-slate-700 font-medium mb-1">
+                <label className="flex justify-between text-[11px] text-[#b8c0d4] font-medium mb-1">
                   <span>ระดับสีน้ำสารหนู</span>
-                  <span className="font-mono tabular-nums">{draft.floorSettings.riverContamination}%</span>
+                  <span className="font-mono tabular-nums text-white">{draft.floorSettings.riverContamination}%</span>
                 </label>
                 <input
                   type="range"
@@ -425,13 +425,13 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       },
                     })
                   }
-                  className="w-full accent-emerald-600"
+                  className="w-full accent-emerald-500"
                 />
               </div>
               <div>
-                <label className="flex justify-between text-xs text-slate-700 font-medium mb-1">
+                <label className="flex justify-between text-[11px] text-[#b8c0d4] font-medium mb-1">
                   <span>จำนวนปลาในแม่น้ำ</span>
-                  <span className="font-mono tabular-nums">{draft.floorSettings.fishCount} ตัว</span>
+                  <span className="font-mono tabular-nums text-white">{draft.floorSettings.fishCount} ตัว</span>
                 </label>
                 <input
                   type="range"
@@ -447,10 +447,10 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       },
                     })
                   }
-                  className="w-full accent-sky-600"
+                  className="w-full accent-[#4e7cf5]"
                 />
               </div>
-              <label className="flex items-center gap-2.5 cursor-pointer pt-4">
+              <label className="flex items-center gap-2 cursor-pointer pt-3">
                 <input
                   type="checkbox"
                   checked={draft.floorSettings.fishingActive}
@@ -463,17 +463,17 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       },
                     })
                   }
-                  className="w-4 h-4 accent-amber-600"
+                  className="w-4 h-4 accent-amber-500"
                 />
-                <span className="text-slate-800 font-semibold">เปิดโหมดจับปลา (Fishing Active)</span>
+                <span className="text-[#dce1ec] font-semibold">เปิดโหมดจับปลา (Fishing Active)</span>
               </label>
             </div>
           </div>
 
           {/* Audio Settings */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#232630] border border-[#323746] rounded-lg p-3.5 items-end">
             <div>
-              <label className="block text-xs text-slate-700 font-medium mb-1">เสียง SFX ตอนเข้าฉาก</label>
+              <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">เสียง SFX ตอนเข้าฉาก</label>
               <select
                 value={draft.audio.sfxOnEnter ?? ''}
                 onChange={(e) =>
@@ -485,7 +485,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                     },
                   })
                 }
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               >
                 {SFX_OPTIONS.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -495,7 +495,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs text-slate-700 font-medium mb-1">เพลงพื้นหลัง (BGM)</label>
+              <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">เพลงพื้นหลัง (BGM)</label>
               <select
                 value={draft.audio.bgmSrc ?? ''}
                 onChange={(e) =>
@@ -504,7 +504,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                     audio: { ...draft.audio, bgmSrc: e.target.value || undefined },
                   })
                 }
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
               >
                 <option value="">(ไม่มี BGM)</option>
                 {audioAssets.map((a) => (
@@ -514,8 +514,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 ))}
               </select>
             </div>
-            <label className="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 font-semibold px-3 py-2 rounded-lg flex items-center justify-center gap-2 border border-slate-300 transition-colors">
-              <Upload className="w-4 h-4" aria-hidden="true" /> อัปโหลด MP3/WAV
+            <label className="obs-btn cursor-pointer font-semibold px-3 py-1.5 rounded flex items-center justify-center gap-1.5">
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" /> อัปโหลด MP3/WAV
               <input
                 type="file"
                 accept="audio/*"
@@ -526,22 +526,22 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
           </div>
 
           {/* Kahoot Vote Config */}
-          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="space-y-3 bg-[#232630] border border-[#323746] rounded-lg p-3.5">
             <div className="flex items-center justify-between">
-              <span className="font-display text-xs font-bold uppercase tracking-[0.16em] text-amber-800">
+              <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-amber-400">
                 Kahoot Vote Choices
               </span>
               {!draft.voteConfig ? (
                 <button
                   onClick={ensureVoteConfig}
-                  className="text-xs font-semibold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 px-3 py-1 rounded-lg transition-colors"
+                  className="text-xs font-semibold bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/60 text-amber-200 px-2.5 py-1 rounded transition-colors"
                 >
                   + เพิ่มระบบโหวตให้ฉากนี้
                 </button>
               ) : (
                 <button
                   onClick={() => setDraft({ ...draft, voteConfig: undefined })}
-                  className="text-xs text-red-600 hover:underline font-semibold"
+                  className="text-xs text-red-400 hover:underline font-semibold"
                 >
                   ลบระบบโหวตออก
                 </button>
@@ -552,7 +552,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   <div className="md:col-span-3">
-                    <label className="block text-xs text-slate-700 font-medium mb-1">คำถามโหวต</label>
+                    <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">คำถามโหวต</label>
                     <input
                       value={draft.voteConfig.question}
                       onChange={(e) =>
@@ -561,11 +561,11 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           voteConfig: { ...draft.voteConfig!, question: e.target.value },
                         })
                       }
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900"
+                      className="obs-input w-full rounded px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-700 font-medium mb-1">เวลาโหวต (วินาที)</label>
+                    <label className="block text-[11px] text-[#b8c0d4] font-medium mb-1">เวลาโหวต (วินาที)</label>
                     <input
                       type="number"
                       min={5}
@@ -580,16 +580,16 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           },
                         })
                       }
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono"
+                      className="obs-input w-full rounded px-2.5 py-1.5 text-xs font-mono"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {draft.voteConfig.options.map((opt, idx) => (
                     <div
                       key={opt.id}
-                      className="bg-white border border-slate-200 rounded-xl p-3 space-y-2"
+                      className="bg-[#1b1d24] border border-[#323746] rounded-lg p-2.5 space-y-2"
                     >
                       <div className="flex items-center gap-2">
                         <input
@@ -597,24 +597,24 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           type="color"
                           value={opt.color}
                           onChange={(e) => updateOption(idx, { color: e.target.value })}
-                          className="w-9 h-9 rounded bg-transparent cursor-pointer"
+                          className="w-8 h-8 rounded bg-transparent cursor-pointer"
                         />
                         <input
                           value={opt.label}
                           onChange={(e) => updateOption(idx, { label: e.target.value })}
                           placeholder="ชื่อตัวเลือก"
-                          className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
+                          className="obs-input flex-1 rounded px-2 py-1 text-xs"
                         />
                         <input
                           value={opt.sublabel ?? ''}
                           onChange={(e) => updateOption(idx, { sublabel: e.target.value })}
                           placeholder="คำอธิบายสั้นๆ"
-                          className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700"
+                          className="obs-input flex-1 rounded px-2 py-1 text-xs"
                         />
                         <button
                           aria-label={`ลบตัวเลือก ${opt.label}`}
                           onClick={() => removeOption(idx)}
-                          className="p-2 text-slate-500 hover:text-red-600 transition-colors"
+                          className="p-1.5 text-[#8a92a6] hover:text-red-400 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -638,7 +638,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       <div className="grid grid-cols-4 gap-2 text-xs">
                         {(['hp', 'water', 'hunger', 'arsenic'] as const).map((k) => (
                           <div key={k}>
-                            <label className="block text-[10px] font-mono uppercase text-slate-600 mb-0.5 font-bold">
+                            <label className="block text-[10px] font-mono uppercase text-[#98a0b3] mb-0.5 font-bold">
                               Δ {k}
                             </label>
                             <input
@@ -652,7 +652,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                                   },
                                 })
                               }
-                              className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-slate-900 font-mono tabular-nums"
+                              className="obs-input w-full rounded px-2 py-1 font-mono tabular-nums"
                             />
                           </div>
                         ))}
@@ -661,9 +661,9 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                   ))}
                   <button
                     onClick={addOption}
-                    className="text-xs flex items-center gap-1.5 text-sky-700 hover:text-sky-900 font-bold"
+                    className="text-xs flex items-center gap-1.5 text-[#7da2ff] hover:text-white font-bold"
                   >
-                    <Plus className="w-4 h-4" aria-hidden="true" /> เพิ่มตัวเลือกโหวต
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" /> เพิ่มตัวเลือกโหวต
                   </button>
                 </div>
               </div>
@@ -672,18 +672,18 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div className="px-5 py-3 bg-[#232630] border-t border-[#12141a] rounded-b-xl flex items-center justify-end gap-2">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 text-sm font-semibold transition-colors"
+            className="obs-btn px-4 py-1.5 rounded text-xs font-semibold"
           >
             ยกเลิก
           </button>
           <button
             onClick={() => onSave(draft)}
-            className="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-sm transition-colors"
+            className="obs-btn-primary px-5 py-1.5 rounded font-display font-bold text-xs"
           >
-            บันทึก Cue
+            บันทึก Scene
           </button>
         </div>
       </div>

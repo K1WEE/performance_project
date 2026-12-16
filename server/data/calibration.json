@@ -39,13 +39,16 @@
         "y": 1
       }
     ],
-    "showGrid": true
+    "showGrid": false
   },
   "floorRiverLayout": {
     "leftPercent": 11,
     "widthPercent": 48,
     "flowSpeed": 1,
-    "fishHitRadius": 0.085
+    "fishHitRadius": 0.085,
+    "fishStyle": "custom",
+    "fishImageSrc": "/media/1797407435778_04bbda1b-382a-4921-bd0d-ec177660f010.webp",
+    "fishImageRotationDeg": 180
   },
   "cameraCalibration": {
     "mode": "ml5",
@@ -54,7 +57,7 @@
     "tolerance": 46,
     "sensitivity": 32,
     "minBlobArea": 28,
-    "mirrorX": true,
+    "mirrorX": false,
     "corners": [
       {
         "x": 0.01897493222579401,

@@ -3,42 +3,52 @@ import QRCode from 'qrcode';
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Bell,
   Camera,
   CameraOff,
   Check,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Copy,
   Droplets,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   Fish,
   Grid,
+  GripHorizontal,
   GripVertical,
   HeartPulse,
+  Home,
+  Image as ImageIcon,
+  Layers,
+  Monitor,
   Music2,
-  PanelLeft,
-  PanelLeftClose,
-  PanelRight,
-  PanelRightClose,
   Play,
   Plus,
   QrCode,
   RotateCcw,
   ScanFace,
+  Settings,
   Sliders,
+  Sparkles,
   Square,
   Trash2,
   Trophy,
+  Upload,
   Users,
+  Video,
   Volume2,
-  Waves,
 } from 'lucide-react';
 import type {
   AudioTarget,
   CalibrationConfig,
   CueMode,
+  FishStylePreset,
   FollowPersonUpdate,
   GameStats,
   MediaAsset,
@@ -48,10 +58,14 @@ import type {
   SfxName,
   StatKey,
   TrackingMode,
+  TransitionConfig,
+  TransitionType,
+  WallBoxKey,
 } from '@shared/types';
 import { IDENTITY_CORNERS } from '@shared/homography';
 import { PersonTracker } from '@shared/personTracker';
-import { FOLLOW_PLACEHOLDER_COLORS } from '@shared/follow';
+import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
+import { getBoxStyle } from '@shared/boxStyles';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { StageCameraTracker } from '../lib/cameraTracker';
@@ -63,61 +77,100 @@ import {
   EMPTY_DETECTION_SUMMARY,
   type DetectionSummary,
 } from '../components/CameraDetectionSummary';
+import { StageMonitorPreview, type MonitorFeed } from '../components/StageMonitorPreview';
+import { ObsAudioMixer } from '../components/ObsAudioMixer';
+import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 
-type RightTab = 'network' | 'camera' | 'warp';
+type SourcesTab = 'layers' | 'vote' | 'follow' | 'floor';
+type MixerTab = 'mixer' | 'stats' | 'sfx';
+type SetupTab = 'transition' | 'camera' | 'warp' | 'network';
+type PreviewFeed = MonitorFeed | 'camera';
+
+interface SourceListItem {
+  id: string;
+  label: string;
+  sublabel: string;
+  icon: React.ReactNode;
+  visible: boolean;
+  canToggle: boolean;
+  onToggle?: () => void;
+}
 
 const STAT_LIST: Array<{ key: StatKey; label: string; color: string; accent: string }> = [
-  { key: 'hp', label: 'HP', color: 'text-rose-700', accent: 'accent-rose-600' },
-  { key: 'water', label: 'Water', color: 'text-sky-700', accent: 'accent-sky-600' },
-  { key: 'hunger', label: 'Hunger', color: 'text-amber-700', accent: 'accent-amber-600' },
-  { key: 'arsenic', label: 'Arsenic', color: 'text-red-700', accent: 'accent-red-600' },
+  { key: 'hp', label: 'HP', color: 'text-rose-400', accent: 'accent-rose-500' },
+  { key: 'water', label: 'Water', color: 'text-sky-400', accent: 'accent-sky-500' },
+  { key: 'hunger', label: 'Hunger', color: 'text-amber-400', accent: 'accent-amber-500' },
+  { key: 'arsenic', label: 'Arsenic', color: 'text-red-400', accent: 'accent-red-500' },
 ];
 
 const MODE_BADGE: Record<CueMode, string> = {
-  lobby: 'bg-sky-100 text-sky-800 border-sky-300',
-  story: 'bg-indigo-100 text-indigo-800 border-indigo-300',
-  vote: 'bg-amber-100 text-amber-900 border-amber-300',
-  fishing: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-  follow: 'bg-violet-100 text-violet-900 border-violet-300',
-  ending: 'bg-rose-100 text-rose-900 border-rose-300',
+  lobby: 'bg-sky-950/90 text-sky-300 border-sky-700/60',
+  story: 'bg-indigo-950/90 text-indigo-300 border-indigo-700/60',
+  vote: 'bg-amber-950/90 text-amber-300 border-amber-700/60',
+  fishing: 'bg-emerald-950/90 text-emerald-300 border-emerald-700/60',
+  follow: 'bg-violet-950/90 text-violet-300 border-violet-700/60',
+  ending: 'bg-rose-950/90 text-rose-300 border-rose-700/60',
 };
 
 const QUICK_SFX: Array<{ sfx: SfxName; label: string; icon: React.ReactNode }> = [
-  { sfx: 'splash', label: 'Splash', icon: <Droplets className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" /> },
-  { sfx: 'catch', label: 'Catch', icon: <Fish className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" /> },
-  { sfx: 'warning', label: 'Warning', icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" /> },
-  { sfx: 'heartbeat', label: 'Heartbeat', icon: <HeartPulse className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" /> },
-  { sfx: 'vote_start', label: 'Vote', icon: <Bell className="w-3.5 h-3.5 text-violet-600" aria-hidden="true" /> },
-  { sfx: 'ending', label: 'Ending', icon: <Music2 className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" /> },
+  { sfx: 'splash', label: 'Splash', icon: <Droplets className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" /> },
+  { sfx: 'catch', label: 'Catch', icon: <Fish className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> },
+  { sfx: 'warning', label: 'Warning', icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" /> },
+  { sfx: 'heartbeat', label: 'Heartbeat', icon: <HeartPulse className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" /> },
+  { sfx: 'vote_start', label: 'Vote', icon: <Bell className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" /> },
+  { sfx: 'ending', label: 'Ending', icon: <Music2 className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" /> },
 ];
 
+const TRANSITION_LABELS: Record<TransitionType, string> = {
+  cut: 'Cut',
+  fade: 'Fade',
+  fade_to_black: 'Fade to Black',
+};
+
 export const OperatorPage: React.FC = () => {
-  const { socket, connected, state, lastSfx } = useShowSocket('operator');
-  const [rightTab, setRightTab] = useState<RightTab>('camera');
-  const [showLeftPanel, setShowLeftPanel] = useState(true);
-  const [showRightPanel, setShowRightPanel] = useState(true);
+  const { socket, connected, state, lastSfx, floorPointers, syncedFish } = useShowSocket('operator');
+  const [uploadingFishImg, setUploadingFishImg] = useState(false);
+
+  // OBS Studio Mode & Monitors
+  const [studioMode, setStudioMode] = useState(true);
+  const [previewCueIndex, setPreviewCueIndex] = useState<number>(0);
+  const previewInitRef = useRef(false);
+  const [previewFeed, setPreviewFeed] = useState<PreviewFeed>('wall');
+  const [programFeed, setProgramFeed] = useState<MonitorFeed>('wall');
+  const [tBarValue, setTBarValue] = useState<number>(0);
+
+  // OBS Docks Tabs & Selected Source
+  const [sourcesTab, setSourcesTab] = useState<SourcesTab>('layers');
+  const [mixerTab, setMixerTab] = useState<MixerTab>('mixer');
+  const [setupTab, setSetupTab] = useState<SetupTab>('transition');
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+
+  // Resizable bottom dock height
+  const [dockHeight, setDockHeight] = useState<number>(305);
+  const resizingDockRef = useRef<{ startY: number; startH: number } | null>(null);
+
+  // Existing Stage State
   const [warpTarget, setWarpTarget] = useState<'wall' | 'floor'>('floor');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [publicUrlInput, setPublicUrlInput] = useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const [editingCueIndex, setEditingCueIndex] = useState<number | null>(null);
-  // Drag-to-reorder: dragCueIndex = card being dragged, dropSlot = insertion gap (0..cues.length)
   const [dragCueIndex, setDragCueIndex] = useState<number | null>(null);
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
 
+  // Camera Tracking State
   const [cameraActive, setCameraActive] = useState(false);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
-  const [trackerStatus, setTrackerStatus] = useState('กล้องยังไม่เปิด — กดเปิดกล้องเพื่อเริ่ม Tracking');
+  const [trackerStatus, setTrackerStatus] = useState('กล้องยังไม่เปิด — กด Start Camera เพื่อเริ่ม Tracking');
   const [pickingColor, setPickingColor] = useState(false);
   const [draggingCamCorner, setDraggingCamCorner] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
   const trackerRef = useRef<StageCameraTracker | null>(null);
-  // Follow mode: stable person identities + arrival-order object assignment
   const personTrackerRef = useRef(new PersonTracker());
   const followCueIdRef = useRef<string | null>(null);
   const resetFollowOrderRef = useRef(false);
@@ -144,6 +197,18 @@ export const OperatorPage: React.FC = () => {
   useEffect(() => {
     void refreshMedia();
   }, []);
+
+  // Initialize Preview cue to the next cue (or current if last) once state loads
+  useEffect(() => {
+    if (!state) return;
+    const total = state.script.cues.length;
+    if (!previewInitRef.current) {
+      previewInitRef.current = true;
+      setPreviewCueIndex(Math.min(state.currentCueIndex + 1, Math.max(0, total - 1)));
+    } else if (previewCueIndex >= total) {
+      setPreviewCueIndex(Math.max(0, total - 1));
+    }
+  }, [state?.script.cues.length, state?.currentCueIndex]);
 
   useEffect(() => {
     if (state?.network.publicUrl !== undefined && publicUrlInput === '') {
@@ -176,6 +241,28 @@ export const OperatorPage: React.FC = () => {
     }
   }, [lastSfx, state?.audioTarget]);
 
+  // Trigger a cue transition (respects Studio Mode staging)
+  const triggerTransition = (override?: Partial<TransitionConfig>) => {
+    const curr = stateRef.current;
+    if (!curr) return;
+    const total = curr.script.cues.length;
+    const tx = override ?? curr.transition;
+
+    if (studioMode) {
+      const targetIdx =
+        previewCueIndex !== curr.currentCueIndex
+          ? previewCueIndex
+          : Math.min(curr.currentCueIndex + 1, total - 1);
+      socket.emit('operator:goToCue', { index: targetIdx, transition: tx });
+      // Auto-stage next cue in Preview for smooth sequential show operation
+      const nextPreview = Math.min(targetIdx + 1, total - 1);
+      setPreviewCueIndex(nextPreview);
+    } else {
+      socket.emit('operator:nextCue', { transition: tx });
+    }
+  };
+
+  // Spacebar shortcut -> Transition (in Studio Mode) or Next Cue
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (editingCueIndex !== null) return;
@@ -183,12 +270,33 @@ export const OperatorPage: React.FC = () => {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.code === 'Space') {
         e.preventDefault();
-        socket.emit('operator:nextCue');
+        triggerTransition();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [socket, editingCueIndex]);
+  }, [socket, editingCueIndex, studioMode, previewCueIndex]);
+
+  // Resizable dock divider mouse listeners
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!resizingDockRef.current) return;
+      const dy = resizingDockRef.current.startY - e.clientY;
+      const maxH = Math.max(260, window.innerHeight - 240);
+      const next = Math.max(200, Math.min(maxH, resizingDockRef.current.startH + dy));
+      setDockHeight(next);
+    };
+    const onMouseUp = () => {
+      resizingDockRef.current = null;
+      document.body.style.cursor = '';
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, []);
 
   useEffect(() => {
     const mode = state?.calibration.cameraCalibration.mode;
@@ -253,6 +361,7 @@ export const OperatorPage: React.FC = () => {
     };
   }, []);
 
+  // Camera 30fps tracking loop (runs continuously regardless of which monitor feed is displayed)
   useEffect(() => {
     if (!cameraActive) return;
     let animId = 0;
@@ -282,9 +391,9 @@ export const OperatorPage: React.FC = () => {
             const result = tracker.processFrame(video, cal, now);
 
             ctx.save();
-            ctx.strokeStyle = '#0284c7';
+            ctx.strokeStyle = '#3c6df0';
             ctx.lineWidth = 2.5;
-            ctx.fillStyle = 'rgba(2, 132, 199, 0.12)';
+            ctx.fillStyle = 'rgba(60, 109, 240, 0.14)';
             ctx.beginPath();
             cal.corners.forEach((pt, idx) => {
               const px = pt.x * cw;
@@ -300,7 +409,7 @@ export const OperatorPage: React.FC = () => {
             cal.corners.forEach((pt, idx) => {
               const px = pt.x * cw;
               const py = pt.y * ch;
-              ctx.fillStyle = '#0284c7';
+              ctx.fillStyle = '#3c6df0';
               ctx.beginPath();
               ctx.arc(px, py, 8, 0, Math.PI * 2);
               ctx.fill();
@@ -322,9 +431,9 @@ export const OperatorPage: React.FC = () => {
               pointerLabels: result.debugPoints.map((dp) => dp.label),
             };
 
-            // FOLLOW MODE: keep people identities across frames, assign objects by arrival order
             const liveCue = stateRef.current?.currentCue;
-            const followObjects = liveCue?.mode === 'follow' ? liveCue.followConfig?.objects ?? [] : null;
+            const followObjects =
+              liveCue?.mode === 'follow' ? liveCue.followConfig?.objects ?? [] : null;
             if (liveCue && followObjects) {
               if (followCueIdRef.current !== liveCue.id || resetFollowOrderRef.current) {
                 personTrackerRef.current.reset();
@@ -392,7 +501,14 @@ export const OperatorPage: React.FC = () => {
     });
   };
 
-  /** Move a cue so it lands in insertion gap `slot` (0 = before first, length = after last). */
+  const updateCueByIndex = (cueIdx: number, updater: (cue: SceneCue) => SceneCue) => {
+    if (!state || !state.script.cues[cueIdx]) return;
+    const nextCues = state.script.cues.map((c, i) =>
+      i === cueIdx ? updater(structuredClone(c)) : c
+    );
+    void saveScript(nextCues);
+  };
+
   const moveCueToSlot = (from: number, slot: number) => {
     if (!state) return;
     const to = slot > from ? slot - 1 : slot;
@@ -432,14 +548,18 @@ export const OperatorPage: React.FC = () => {
     });
   };
 
+  const emitManualFloorPointDirect = (pt: Point) => {
+    setManualPointer(pt);
+    socket.emit('floor:pointers', {
+      pointers: [{ id: 'manual-op', x: pt.x, y: pt.y, source: 'manual', label: 'Operator' }],
+    });
+  };
+
   const emitManualFloorPoint = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    setManualPointer({ x, y });
-    socket.emit('floor:pointers', {
-      pointers: [{ id: 'manual-op', x, y, source: 'manual', label: 'Operator' }],
-    });
+    emitManualFloorPointDirect({ x, y });
   };
 
   const handleCamMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -491,255 +611,623 @@ export const OperatorPage: React.FC = () => {
 
   if (!state) {
     return (
-      <div className="w-screen h-screen bg-[#f1f5f9] flex items-center justify-center text-slate-700 font-display font-bold tracking-wider">
-        Connecting to Stage Server (Operator Console)...
+      <div className="obs-theme w-screen h-screen flex items-center justify-center font-display font-bold tracking-wider text-[#98a0b3]">
+        Connecting to Stage Server (Mekong Studio Console)...
       </div>
     );
   }
 
   const { currentCue, stats, vote, calibration } = state;
-  const nextCue = state.script.cues[state.currentCueIndex + 1] ?? null;
+  const safePreviewIndex = Math.max(0, Math.min(previewCueIndex, state.script.cues.length - 1));
+  const previewCue = state.script.cues[safePreviewIndex] ?? currentCue;
+
+  // Which cue the Sources dock & Properties toolbar inspect:
+  // In Studio Mode -> the selected Preview cue (or Live cue if they match); otherwise Live cue.
+  const inspectedCueIndex = studioMode ? safePreviewIndex : state.currentCueIndex;
+  const inspectedCue = state.script.cues[inspectedCueIndex] ?? currentCue;
+  const isInspectingLive = inspectedCueIndex === state.currentCueIndex;
+
   const activeWarp = warpTarget === 'wall' ? calibration.wallWarp : calibration.floorWarp;
+  const activeFloorPointers =
+    Date.now() - floorPointers.timestamp < 500 ? floorPointers.pointers : [];
+  const imageAssets = mediaAssets.filter((a) => a.kind === 'image');
+
+  const toggleBoxHidden = (boxKey: WallBoxKey) => {
+    updateCueByIndex(inspectedCueIndex, (cue) => {
+      const boxes = cue.boxStyles?.boxes ?? {};
+      const currHidden = Boolean(boxes[boxKey]?.hidden);
+      cue.boxStyles = {
+        ...cue.boxStyles,
+        boxes: {
+          ...boxes,
+          [boxKey]: { ...boxes[boxKey], hidden: !currHidden },
+        },
+      };
+      return cue;
+    });
+  };
+
+  // Build OBS Sources list for the inspected cue
+  const sourceItems: SourceListItem[] = [
+    {
+      id: 'wall-media',
+      label: 'Wall Media',
+      sublabel:
+        inspectedCue.wallMedia.type === 'builtin'
+          ? `Preset: ${inspectedCue.wallMedia.builtinPreset ?? 'day1'}`
+          : `${inspectedCue.wallMedia.type.toUpperCase()}`,
+      icon:
+        inspectedCue.wallMedia.type === 'video' ? (
+          <Video className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+        ) : (
+          <ImageIcon className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+        ),
+      visible: true,
+      canToggle: false,
+    },
+    ...(inspectedCue.mode !== 'lobby' && inspectedCue.mode !== 'ending'
+      ? ([
+          {
+            id: 'hud-telemetry',
+            label: 'HUD: Telemetry',
+            sublabel: 'HP / Water / Hunger / Arsenic',
+            icon: <Sliders className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />,
+            visible: !getBoxStyle(inspectedCue, 'telemetry').hidden,
+            canToggle: true,
+            onToggle: () => toggleBoxHidden('telemetry'),
+          },
+          {
+            id: 'hud-clock',
+            label: 'HUD: Day & Clock',
+            sublabel: `Day ${inspectedCue.day} • ${inspectedCue.timeLabel}`,
+            icon: <Monitor className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />,
+            visible: !getBoxStyle(inspectedCue, 'clock').hidden,
+            canToggle: true,
+            onToggle: () => toggleBoxHidden('clock'),
+          },
+          {
+            id: 'hud-banner',
+            label: 'HUD: Narrative Banner',
+            sublabel: inspectedCue.overlayText.headline || 'No headline',
+            icon: <Layers className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />,
+            visible: !getBoxStyle(inspectedCue, 'banner').hidden,
+            canToggle: true,
+            onToggle: () => toggleBoxHidden('banner'),
+          },
+          {
+            id: 'hud-qr',
+            label: 'QR Badge (Wall Corner)',
+            sublabel: state.showQrBadge ? 'Global ON' : 'Global OFF',
+            icon: <QrCode className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />,
+            visible: state.showQrBadge && !getBoxStyle(inspectedCue, 'qrBadge').hidden,
+            canToggle: true,
+            onToggle: () => {
+              if (isInspectingLive) {
+                socket.emit('operator:setShowQrBadge', { show: !state.showQrBadge });
+              } else {
+                toggleBoxHidden('qrBadge');
+              }
+            },
+          },
+        ] as SourceListItem[])
+      : []),
+    ...(inspectedCue.voteConfig
+      ? ([
+          {
+            id: 'hud-vote',
+            label: 'Kahoot Vote Overlay',
+            sublabel: `${inspectedCue.voteConfig.options.length} choices • ${inspectedCue.voteConfig.durationSec}s`,
+            icon: <Sparkles className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />,
+            visible: !getBoxStyle(inspectedCue, 'vote').hidden,
+            canToggle: true,
+            onToggle: () => toggleBoxHidden('vote'),
+          },
+        ] as SourceListItem[])
+      : []),
+    ...(inspectedCue.mode === 'follow' && inspectedCue.followConfig
+      ? inspectedCue.followConfig.objects.map((obj, idx) => {
+          const vis = isInspectingLive
+            ? isFollowObjectVisible(obj, state.followVisibility)
+            : obj.visibleOnEnter;
+          return {
+            id: `follow-${obj.id}`,
+            label: `Follow #${idx + 1}: ${obj.label}`,
+            sublabel: `${inspectedCue.followConfig?.display.toUpperCase()} • ${inspectedCue.followConfig?.followStyle}`,
+            icon: <ScanFace className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" />,
+            visible: vis,
+            canToggle: true,
+            onToggle: () => {
+              if (isInspectingLive) {
+                socket.emit('operator:setFollowVisible', { visible: !vis, objectId: obj.id });
+              } else {
+                updateCueByIndex(inspectedCueIndex, (cue) => {
+                  const target = cue.followConfig?.objects.find((o) => o.id === obj.id);
+                  if (target) target.visibleOnEnter = !target.visibleOnEnter;
+                  return cue;
+                });
+              }
+            },
+          };
+        })
+      : []),
+    {
+      id: 'floor-fishing',
+      label: 'Floor: River & Fishing',
+      sublabel: `${inspectedCue.floorSettings.fishCount} fish • Toxic ${inspectedCue.floorSettings.riverContamination}%`,
+      icon: <Fish className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />,
+      visible: inspectedCue.floorSettings.fishingActive,
+      canToggle: true,
+      onToggle: () =>
+        updateCueByIndex(inspectedCueIndex, (cue) => {
+          cue.floorSettings.fishingActive = !cue.floorSettings.fishingActive;
+          return cue;
+        }),
+    },
+  ];
+
+  const selectedSource = sourceItems.find((s) => s.id === selectedSourceId) ?? null;
+
+  const addNewCue = () => {
+    const newCue: SceneCue = {
+      id: `cue-${Date.now()}`,
+      title: `New Scene ${state.script.cues.length + 1}`,
+      day: 1,
+      timeLabel: '12:00',
+      mode: 'story',
+      wallMedia: { type: 'builtin', src: '', builtinPreset: 'day1' },
+      overlayText: { headline: 'ฉากใหม่', subtitle: '', alertLevel: 'none' },
+      floorSettings: {
+        riverContamination: 20,
+        fishCount: 8,
+        fishingActive: false,
+        fishRewardDelta: { hunger: 15 },
+      },
+      audio: {},
+    };
+    void saveScript([...state.script.cues, newCue]);
+  };
+
+  const deleteSelectedCue = () => {
+    if (state.script.cues.length <= 1) return;
+    const cue = state.script.cues[inspectedCueIndex];
+    if (!cue) return;
+    if (!window.confirm(`ลบฉาก "${cue.title}" ใช่ไหม?`)) return;
+    void saveScript(state.script.cues.filter((_, i) => i !== inspectedCueIndex));
+  };
 
   return (
     <div
-      className="h-screen w-screen bg-[#f1f5f9] text-slate-900 flex flex-col overflow-hidden"
+      className="obs-theme h-screen w-screen flex flex-col overflow-hidden select-none text-[12px]"
       onClick={() => stageAudio.unlock()}
     >
-      {/* TOP LIGHT STUDIO BAR */}
-      <header className="h-14 shrink-0 border-b border-slate-200 bg-white px-4 flex items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2.5 font-display font-bold tracking-wider text-base text-slate-900 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-sky-100 border border-sky-300 flex items-center justify-center">
-              <Waves className="w-4 h-4 text-sky-700" aria-hidden="true" />
-            </div>
-            <span className="hidden sm:inline">MEKONG STAGE DESK</span>
-          </div>
+      {/* Hidden video element always kept mounted for live tracking */}
+      <video ref={videoRef} playsInline muted className="hidden" />
 
-          <div className="hidden md:flex items-center gap-2 text-xs font-mono font-bold">
-            <span
-              className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 ${
-                connected
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                  : 'bg-red-50 border-red-300 text-red-800'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  connected ? 'bg-emerald-500' : 'bg-red-500'
-                }`}
-              />
-              Server: {connected ? 'ON' : 'OFF'}
+      {/* =====================================================================
+          TOP OBS MENU / TITLE BAR
+          ===================================================================== */}
+      <header className="h-8 shrink-0 bg-[#21242d] border-b border-[#111318] px-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <a
+            href="/"
+            title="กลับหน้า Launcher"
+            className="flex items-center gap-1.5 text-[#c7cddb] hover:text-white transition-colors px-1.5 py-0.5 rounded hover:bg-[#313544]"
+          >
+            <Home className="w-3.5 h-3.5 text-[#4e7cf5]" aria-hidden="true" />
+            <span className="font-display font-bold text-xs tracking-wider text-white">
+              MEKONG STUDIO
             </span>
-            <span
-              className={`px-2.5 py-1 rounded-md border tabular-nums ${
-                state.clients.walls > 0
-                  ? 'bg-sky-50 border-sky-300 text-sky-800'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
-              }`}
-            >
-              Wall: {state.clients.walls}
-            </span>
-            <span
-              className={`px-2.5 py-1 rounded-md border tabular-nums ${
-                state.clients.floors > 0
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
-              }`}
-            >
-              Floor: {state.clients.floors}
-            </span>
-            <span className="px-2.5 py-1 rounded-md bg-violet-50 border border-violet-300 text-violet-800 flex items-center gap-1.5 tabular-nums">
-              <Users className="w-3.5 h-3.5" aria-hidden="true" /> {state.clients.voters}
-            </span>
-          </div>
+          </a>
+          <span className="text-[#4a5064] hidden sm:inline">|</span>
+          <span className="text-[11px] text-[#98a0b3] truncate hidden sm:inline">
+            Profile: <span className="text-[#dce1ec] font-medium">{state.script.title}</span>
+          </span>
+          <span className="text-[#4a5064] hidden md:inline">•</span>
+          <span className="text-[11px] text-[#98a0b3] hidden md:inline font-mono">
+            Scenes: {state.script.cues.length}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
-            <button
-              onClick={() => setShowLeftPanel((v) => !v)}
-              aria-pressed={showLeftPanel}
-              title={showLeftPanel ? 'ซ่อนแถบ Cue List ด้านซ้าย' : 'แสดงแถบ Cue List ด้านซ้าย'}
-              className={`text-xs font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors ${
-                showLeftPanel
-                  ? 'bg-white text-sky-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <PanelLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden xl:inline">Cues</span>
-            </button>
-            <button
-              onClick={() => setShowRightPanel((v) => !v)}
-              aria-pressed={showRightPanel}
-              title={showRightPanel ? 'ซ่อนแถบ Camera / Setup ด้านขวา' : 'แสดงแถบ Camera / Setup ด้านขวา'}
-              className={`text-xs font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors ${
-                showRightPanel
-                  ? 'bg-white text-sky-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden xl:inline">Panel</span>
-              {cameraActive && !showRightPanel && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-label="Camera active" />
-              )}
-            </button>
-          </div>
-
-          <button
-            onClick={() => window.open('/wall', '_blank', 'width=1280,height=720')}
-            className="text-xs font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-slate-800 transition-colors"
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 border ${
+              connected
+                ? 'bg-emerald-950/70 border-emerald-700/60 text-emerald-300'
+                : 'bg-red-950/80 border-red-700/60 text-red-300'
+            }`}
           >
-            <ExternalLink className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" /> Wall
-          </button>
-          <button
-            onClick={() => window.open('/floor', '_blank', 'width=1280,height=720')}
-            className="text-xs font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-slate-800 transition-colors"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" /> Floor
-          </button>
-
-          <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
-            <Volume2 className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
-            <select
-              aria-label="Audio output target"
-              value={state.audioTarget}
-              onChange={(e) =>
-                socket.emit('operator:setAudioConfig', {
-                  audioTarget: e.target.value as AudioTarget,
-                  masterVolume: state.masterVolume,
-                })
-              }
-              className="bg-transparent text-slate-800 font-semibold cursor-pointer"
-            >
-              <option value="wall">Audio → Wall</option>
-              <option value="operator">Audio → Desk</option>
-              <option value="muted">Muted</option>
-            </select>
-            <input
-              aria-label="Master Volume"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={state.masterVolume}
-              onChange={(e) =>
-                socket.emit('operator:setAudioConfig', {
-                  audioTarget: state.audioTarget,
-                  masterVolume: Number(e.target.value),
-                })
-              }
-              className="w-16 accent-sky-600"
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                connected ? 'bg-emerald-400' : 'bg-red-500 animate-pulse'
+              }`}
             />
-          </div>
+            {connected ? 'SERVER ON' : 'OFFLINE'}
+          </span>
+
+          {state.blackout && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-red-600 text-white animate-pulse">
+              BLACKOUT
+            </span>
+          )}
 
           <button
-            onClick={() => socket.emit('operator:setShowQrBadge', { show: !state.showQrBadge })}
-            aria-pressed={state.showQrBadge}
-            className={`text-xs font-semibold px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-colors ${
-              state.showQrBadge
-                ? 'bg-sky-100 border-sky-400 text-sky-900'
-                : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-            }`}
-            title="เปิด/ปิด QR Code มุมจอกำแพง"
+            onClick={() => window.open('/vote', '_blank', 'width=420,height=780')}
+            className="obs-btn px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1"
+            title="เปิดหน้าโหวตทดสอบ"
           >
-            <QrCode className="w-3.5 h-3.5" aria-hidden="true" /> QR
-          </button>
-
-          <button
-            onClick={() => socket.emit('operator:setBlackout', { blackout: !state.blackout })}
-            aria-pressed={state.blackout}
-            className={`text-xs font-display font-bold tracking-wider px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
-              state.blackout
-                ? 'bg-red-600 text-white animate-pulse motion-reduce:animate-none'
-                : 'bg-red-50 hover:bg-red-100 border border-red-300 text-red-800'
-            }`}
-          >
-            <AlertOctagon className="w-3.5 h-3.5" aria-hidden="true" />
-            {state.blackout ? 'BLACKOUT ON' : 'BLACKOUT'}
+            <Users className="w-3 h-3 text-violet-400" aria-hidden="true" />
+            <span className="hidden sm:inline">Vote</span>
+            <span className="font-mono text-violet-300 tabular-nums">{state.clients.voters}</span>
           </button>
         </div>
       </header>
 
-      {/* MAIN 3-COLUMN WORKSPACE */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-        {/* LEFT COLUMN: CUE LIST (3 cols) */}
-        <section
+      {/* =====================================================================
+          TOP VIEWPORT AREA: STUDIO MODE (PREVIEW + TRANSITION + PROGRAM)
+          ===================================================================== */}
+      <div className="flex-1 min-h-0 bg-[#15171d] px-2.5 py-2 flex items-stretch gap-2.5 overflow-hidden">
+        {/* LEFT MONITOR: PREVIEW (Visible in Studio Mode; Camera canvas lives here so it never unmounts) */}
+        <div
           className={
-            showLeftPanel
-              ? 'lg:col-span-3 border-r border-slate-200 bg-white flex flex-col overflow-hidden'
+            studioMode
+              ? 'flex-1 min-w-0 flex flex-col overflow-hidden'
+              : previewFeed === 'camera'
+              ? 'flex-1 min-w-0 flex flex-col overflow-hidden'
               : 'hidden'
           }
         >
-          <div className="p-3.5 border-b border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-700">
-                SHOW CUE LIST ({state.script.cues.length})
+          <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className="text-[11px] font-bold text-[#dce1ec] truncate">
+                Preview:{' '}
+                <span className="text-emerald-300 font-semibold">
+                  {previewFeed === 'camera'
+                    ? 'Camera Tracking'
+                    : `#${String(safePreviewIndex + 1).padStart(2, '0')} ${previewCue.title}`}
+                </span>
               </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => {
-                    const newCue: SceneCue = {
-                      id: `cue-${Date.now()}`,
-                      title: `New Cue ${state.script.cues.length + 1}`,
-                      day: 1,
-                      timeLabel: '12:00',
-                      mode: 'story',
-                      wallMedia: { type: 'builtin', src: '', builtinPreset: 'day1' },
-                      overlayText: { headline: 'ฉากใหม่', subtitle: '', alertLevel: 'none' },
-                      floorSettings: {
-                        riverContamination: 20,
-                        fishCount: 8,
-                        fishingActive: false,
-                        fishRewardDelta: { hunger: 15 },
-                      },
-                      audio: {},
-                    };
-                    void saveScript([...state.script.cues, newCue]);
-                  }}
-                  className="text-xs font-bold bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 px-2.5 py-1 rounded-md flex items-center gap-1 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" /> เพิ่ม Cue
-                </button>
-                <button
-                  onClick={() => socket.emit('operator:resetShow')}
-                  aria-label="Reset show to beginning"
-                  className="text-xs bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 p-1.5 rounded-md transition-colors"
-                  title="รีเซ็ตโชว์กลับไปเริ่ม Cue 1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  onClick={() => setShowLeftPanel(false)}
-                  aria-label="ซ่อนแถบ Cue List"
-                  title="ซ่อนแถบ Cue List"
-                  className="inline-flex text-xs bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 p-1.5 rounded-md transition-colors"
-                >
-                  <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => socket.emit('operator:prevCue')}
-                className="bg-slate-100 hover:bg-slate-200 border border-slate-300 py-2.5 rounded-lg text-xs font-display font-bold tracking-wider flex items-center justify-center gap-1 text-slate-800 transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" /> PREV
-              </button>
-              <button
-                onClick={() => socket.emit('operator:nextCue')}
-                className="bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-lg text-xs font-display font-bold tracking-wider flex items-center justify-center gap-1 transition-colors shadow-sm"
-              >
-                NEXT (Space) <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+            <div className="flex items-center gap-0.5 bg-[#1e212a] border border-[#2f3442] rounded p-0.5 shrink-0">
+              {(
+                [
+                  ['wall', 'Wall'],
+                  ['floor', 'Floor'],
+                  ['dual', 'Dual'],
+                  ['camera', 'Cam'],
+                ] as Array<[PreviewFeed, string]>
+              ).map(([feedId, label]) => (
+                <button
+                  key={feedId}
+                  onClick={() => setPreviewFeed(feedId)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 transition-colors ${
+                    previewFeed === feedId
+                      ? 'bg-[#2f5cd4] text-white'
+                      : 'text-[#98a0b3] hover:text-white'
+                  }`}
+                >
+                  {feedId === 'camera' && cameraActive && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  )}
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
+          <div className="flex-1 min-h-0 flex items-center justify-center bg-[#0d0f14] border border-[#2a2e3b] rounded overflow-hidden relative">
+            {/* Persistent Camera Tracking Canvas (kept mounted so tracking stays live!) */}
+            <div
+              className={
+                previewFeed === 'camera'
+                  ? 'relative w-full h-full flex items-center justify-center bg-black'
+                  : 'hidden'
+              }
+            >
+              <canvas
+                ref={camCanvasRef}
+                width={640}
+                height={480}
+                onMouseDown={handleCamMouseDown}
+                onMouseMove={handleCamMouseMove}
+                onMouseUp={() => setDraggingCamCorner(null)}
+                onMouseLeave={() => setDraggingCamCorner(null)}
+                className={`max-w-full max-h-full aspect-[4/3] object-contain ${
+                  pickingColor ? 'cursor-crosshair' : 'cursor-pointer'
+                }`}
+              />
+              {!cameraActive && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-center p-4 bg-[#101218]/90">
+                  <Camera className="w-8 h-8 text-[#5c647a]" aria-hidden="true" />
+                  <p className="text-xs text-[#98a0b3] max-w-xs leading-relaxed">
+                    กล้อง Tracking ยังไม่ได้เปิด — กดปุ่มด้านล่างเพื่อเปิดกล้องและลากหมุด 4 มุม (TL/TR/BR/BL)
+                  </p>
+                  <button
+                    onClick={() => void startCamera(selectedCameraId || undefined)}
+                    className="obs-btn-primary px-3.5 py-1.5 rounded text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Camera className="w-3.5 h-3.5" aria-hidden="true" /> Start Camera Tracking
+                  </button>
+                </div>
+              )}
+              {cameraActive && (
+                <div className="pointer-events-none absolute bottom-1.5 left-2 bg-black/75 text-[10px] font-mono text-sky-300 px-2 py-0.5 rounded border border-sky-500/30">
+                  {trackerStatus}
+                </div>
+              )}
+            </div>
+
+            {/* Wall / Floor / Dual Preview Monitor */}
+            {previewFeed !== 'camera' && (
+              <div className="w-full h-full flex items-center justify-center p-1">
+                <div className="aspect-video max-h-full max-w-full w-full relative rounded-xs overflow-hidden shadow-lg border border-[#2c3140]">
+                  <StageMonitorPreview
+                    cue={previewCue}
+                    state={state}
+                    feed={previewFeed}
+                    variant="preview"
+                    qrDataUrl={qrDataUrl}
+                  />
+                  {/* T-Bar manual preview fade indicator */}
+                  {tBarValue > 0 && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-[#3c6df0]/25 flex items-center justify-center"
+                      style={{ opacity: tBarValue / 100 }}
+                    >
+                      <span className="bg-black/80 text-white font-mono text-xs font-bold px-2.5 py-1 rounded">
+                        TRANSITION {tBarValue}%
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* CENTER STRIP: OBS STUDIO MODE TRANSITION CONTROLS */}
+        {studioMode && (
+          <div className="w-[140px] shrink-0 flex flex-col justify-center gap-2 px-1">
+            <button
+              onClick={() => triggerTransition()}
+              title="ยิงฉาก Preview ขึ้นเวทีจริง (Space)"
+              className="obs-btn-primary py-2 px-2.5 rounded text-xs font-bold tracking-wide shadow flex items-center justify-center gap-1.5"
+            >
+              <span>Transition</span>
+            </button>
+
+            <div className="text-[10px] font-semibold text-[#98a0b3] text-center uppercase tracking-wider pt-1">
+              Quick Transitions
+            </div>
+
+            <button
+              onClick={() => triggerTransition({ type: 'cut', durationMs: 0 })}
+              className={`obs-btn py-1.5 px-2 rounded text-[11px] font-medium truncate ${
+                state.transition.type === 'cut' ? 'border-[#4e7cf5] text-white' : ''
+              }`}
+            >
+              Cut
+            </button>
+            <button
+              onClick={() =>
+                triggerTransition({ type: 'fade', durationMs: state.transition.durationMs || 300 })
+              }
+              className={`obs-btn py-1.5 px-2 rounded text-[11px] font-medium truncate ${
+                state.transition.type === 'fade' ? 'border-[#4e7cf5] text-white' : ''
+              }`}
+            >
+              Fade ({state.transition.durationMs}ms)
+            </button>
+            <button
+              onClick={() =>
+                triggerTransition({
+                  type: 'fade_to_black',
+                  durationMs: state.transition.durationMs || 300,
+                })
+              }
+              className={`obs-btn py-1.5 px-2 rounded text-[11px] font-medium truncate ${
+                state.transition.type === 'fade_to_black' ? 'border-[#4e7cf5] text-white' : ''
+              }`}
+            >
+              Fade to Black
+            </button>
+
+            {/* OBS T-Bar Slider */}
+            <div className="pt-1 space-y-1">
+              <input
+                aria-label="Transition T-Bar"
+                type="range"
+                min={0}
+                max={100}
+                value={tBarValue}
+                onChange={(e) => setTBarValue(Number(e.target.value))}
+                onMouseUp={() => {
+                  if (tBarValue >= 80) {
+                    triggerTransition();
+                  }
+                  setTBarValue(0);
+                }}
+                onTouchEnd={() => {
+                  if (tBarValue >= 80) {
+                    triggerTransition();
+                  }
+                  setTBarValue(0);
+                }}
+                title="ลากไปสุดด้านขวาเพื่อสั่ง Transition"
+                className="w-full accent-[#4e7cf5] cursor-ew-resize"
+              />
+              <div className="flex justify-between text-[9px] font-mono text-[#7c8497]">
+                <span>PRV</span>
+                <span>T-BAR</span>
+                <span>PGM</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* RIGHT MONITOR: LIVE PROGRAM OUTPUT */}
+        <div
+          className={
+            !studioMode && previewFeed === 'camera'
+              ? 'hidden'
+              : 'flex-1 min-w-0 flex flex-col overflow-hidden'
+          }
+        >
+          <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444] shrink-0" />
+              <span className="text-[11px] font-bold text-[#dce1ec] truncate">
+                Program:{' '}
+                <span className="text-white font-semibold">
+                  #{String(state.currentCueIndex + 1).padStart(2, '0')} {currentCue.title}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-0.5 bg-[#1e212a] border border-[#2f3442] rounded p-0.5 shrink-0">
+              {(
+                [
+                  ['wall', 'Wall'],
+                  ['floor', 'Floor'],
+                  ['dual', 'Dual'],
+                ] as Array<[MonitorFeed, string]>
+              ).map(([feedId, label]) => (
+                <button
+                  key={feedId}
+                  onClick={() => setProgramFeed(feedId)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold transition-colors ${
+                    programFeed === feedId
+                      ? 'bg-red-600 text-white'
+                      : 'text-[#98a0b3] hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              {!studioMode && (
+                <button
+                  onClick={() => setPreviewFeed('camera')}
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-[#98a0b3] hover:text-white flex items-center gap-1"
+                >
+                  {cameraActive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                  Cam
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 flex items-center justify-center bg-[#0d0f14] border border-[#2a2e3b] rounded overflow-hidden p-1">
+            <div className="aspect-video max-h-full max-w-full w-full relative rounded-xs overflow-hidden shadow-lg border border-[#2c3140]">
+              <StageMonitorPreview
+                cue={currentCue}
+                state={state}
+                feed={programFeed}
+                variant="program"
+                qrDataUrl={qrDataUrl}
+                transition={state.lastTransition}
+                syncedFish={syncedFish}
+                floorPointers={activeFloorPointers}
+                manualPointer={manualPointer}
+                onManualFloorPointer={emitManualFloorPointDirect}
+                onManualFloorLeave={() => setManualPointer(null)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          RESIZABLE HORIZONTAL SPLITTER + OBS PROPERTIES STRIP
+          ===================================================================== */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        title="ลากขึ้น-ลงเพื่อปรับขนาดจอ Preview กับแถบ Dock ด้านล่าง"
+        onMouseDown={(e) => {
+          resizingDockRef.current = { startY: e.clientY, startH: dockHeight };
+          document.body.style.cursor = 'row-resize';
+        }}
+        className="h-1.5 shrink-0 bg-[#14161c] hover:bg-[#3c6df0]/80 transition-colors cursor-row-resize flex items-center justify-center group"
+      >
+        <GripHorizontal
+          className="w-4 h-3 text-[#4b5266] group-hover:text-white"
+          aria-hidden="true"
+        />
+      </div>
+
+      <div className="h-8 shrink-0 bg-[#232630] border-y border-[#111318] px-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[11px] font-medium text-[#b5bccd] truncate max-w-[220px]">
+            {selectedSource ? selectedSource.label : 'No source selected'}
+          </span>
+          <span className="text-[#3e4454]">|</span>
+          <button
+            onClick={() => setEditingCueIndex(inspectedCueIndex)}
+            className="flex items-center gap-1 text-[11px] font-medium text-[#dce1ec] hover:text-white hover:bg-[#343948] px-2 py-0.5 rounded transition-colors"
+          >
+            <Settings className="w-3.5 h-3.5 text-[#98a0b3]" aria-hidden="true" />
+            Properties
+          </button>
+          {selectedSource?.canToggle && selectedSource.onToggle && (
+            <button
+              onClick={selectedSource.onToggle}
+              className="flex items-center gap-1 text-[11px] font-medium text-[#dce1ec] hover:text-white hover:bg-[#343948] px-2 py-0.5 rounded transition-colors"
+            >
+              {selectedSource.visible ? (
+                <Eye className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5 text-[#7c8497]" aria-hidden="true" />
+              )}
+              {selectedSource.visible ? 'Hide' : 'Show'}
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="hidden md:inline text-[10px] font-mono text-[#98a0b3] bg-[#191b22] border border-[#2e3340] px-2 py-0.5 rounded">
+            LIVE: DAY {currentCue.day} • {currentCue.timeLabel} • {currentCue.mode.toUpperCase()}
+          </span>
+          <button
+            onClick={() => socket.emit('operator:prevCue', { transition: state.transition })}
+            className="obs-btn px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-0.5"
+            title="กลับไป Cue ก่อนหน้า"
+          >
+            <ChevronLeft className="w-3 h-3" aria-hidden="true" /> PREV
+          </button>
+          <button
+            onClick={() => triggerTransition()}
+            className="obs-btn-primary px-2.5 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-0.5"
+            title="ไป Cue ถัดไป / Transition (Space)"
+          >
+            {studioMode ? 'TAKE' : 'NEXT'} (Space) <ChevronRight className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          BOTTOM 5 OBS DOCKS
+          ===================================================================== */}
+      <div
+        style={{ height: dockHeight }}
+        className="shrink-0 bg-[#181a21] p-1.5 grid grid-cols-12 gap-1.5 overflow-hidden"
+      >
+        {/* -------------------------------------------------------------------
+            DOCK 1: SCENES (SHOW CUE LIST) — 3 cols
+            ------------------------------------------------------------------- */}
+        <section className="col-span-3 obs-dock rounded flex flex-col overflow-hidden">
+          <div className="obs-dock-header px-2.5 py-1 flex items-center justify-between shrink-0">
+            <span className="text-[11px] font-bold text-[#dce1ec] tracking-wide">
+              Scenes <span className="text-[#8a92a6] font-mono">({state.script.cues.length})</span>
+            </span>
+            <span className="text-[9px] font-mono text-[#7c8497]">
+              {studioMode ? 'Click = PRV • Dbl = PGM' : 'Click = LIVE'}
+            </span>
+          </div>
+
           <div
-            className="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/70"
+            className="flex-1 overflow-y-auto p-1 space-y-0.5 bg-[#1a1d24]"
             onDragOver={(e) => {
               if (dragCueIndex === null) return;
               e.preventDefault();
@@ -753,20 +1241,30 @@ export const OperatorPage: React.FC = () => {
             }}
           >
             {state.script.cues.map((cue, idx) => {
-              const active = idx === state.currentCueIndex;
+              const isLive = idx === state.currentCueIndex;
+              const isPreview = studioMode && idx === safePreviewIndex;
+              const isSelected = idx === inspectedCueIndex;
               const dragging = idx === dragCueIndex;
-              // Hide the indicator for gaps that would leave the cue where it is
-              const isNoOpSlot = dragCueIndex !== null && (dropSlot === dragCueIndex || dropSlot === dragCueIndex + 1);
+              const isNoOpSlot =
+                dragCueIndex !== null && (dropSlot === dragCueIndex || dropSlot === dragCueIndex + 1);
               const showLineBefore = dragCueIndex !== null && !isNoOpSlot && dropSlot === idx;
               const showLineAfter =
-                dragCueIndex !== null && !isNoOpSlot && idx === state.script.cues.length - 1 && dropSlot === idx + 1;
+                dragCueIndex !== null &&
+                !isNoOpSlot &&
+                idx === state.script.cues.length - 1 &&
+                dropSlot === idx + 1;
+
               return (
                 <div
                   key={cue.id}
                   role="button"
                   tabIndex={0}
                   draggable
-                  title="คลิกเพื่อไปที่ Cue นี้ • คลิกค้างแล้วลากเพื่อย้ายลำดับ (หรือ Alt + ↑/↓)"
+                  title={
+                    studioMode
+                      ? 'คลิกเพื่อ Preview • ดับเบิลคลิกเพื่อขึ้นเวทีทันที • ลากเพื่อเรียงลำดับ'
+                      : 'คลิกเพื่อขึ้นเวทีทันที • ลากเพื่อเรียงลำดับ'
+                  }
                   onDragStart={(e) => {
                     setDragCueIndex(idx);
                     setDropSlot(idx);
@@ -780,10 +1278,22 @@ export const OperatorPage: React.FC = () => {
                     if (slot !== dropSlot) setDropSlot(slot);
                   }}
                   onDragEnd={endCueDrag}
-                  onClick={() => socket.emit('operator:goToCue', { index: idx })}
+                  onClick={() => {
+                    if (studioMode) {
+                      setPreviewCueIndex(idx);
+                    } else {
+                      socket.emit('operator:goToCue', { index: idx, transition: state.transition });
+                    }
+                  }}
+                  onDoubleClick={() => {
+                    socket.emit('operator:goToCue', { index: idx, transition: state.transition });
+                  }}
                   onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter') socket.emit('operator:goToCue', { index: idx });
+                    if (e.key === 'Enter') {
+                      if (studioMode) setPreviewCueIndex(idx);
+                      else socket.emit('operator:goToCue', { index: idx, transition: state.transition });
+                    }
                     if (e.altKey && e.key === 'ArrowUp') {
                       e.preventDefault();
                       moveCueToSlot(idx, idx - 1);
@@ -793,307 +1303,627 @@ export const OperatorPage: React.FC = () => {
                       moveCueToSlot(idx, idx + 2);
                     }
                   }}
-                  className={`relative cursor-grab active:cursor-grabbing select-none rounded-xl p-3 border-2 transition-[border-color,opacity] ${
-                    active
-                      ? 'bg-sky-50 border-sky-500 shadow-sm'
-                      : 'bg-white border-slate-200 hover:border-slate-400'
+                  className={`relative flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'bg-[#2f5cd4] text-white'
+                      : isLive
+                      ? 'bg-[#2a232a] text-[#f3d4d8] hover:bg-[#352b36]'
+                      : 'text-[#cfd5e3] hover:bg-[#272b36]'
                   } ${dragging ? 'opacity-40' : ''}`}
                 >
                   {showLineBefore && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-[7px] left-1 right-1 h-1 rounded-full bg-sky-500"
+                      className="pointer-events-none absolute -top-[2px] left-1 right-1 h-0.5 rounded-full bg-[#4e7cf5]"
                     />
                   )}
                   {showLineAfter && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -bottom-[7px] left-1 right-1 h-1 rounded-full bg-sky-500"
+                      className="pointer-events-none absolute -bottom-[2px] left-1 right-1 h-0.5 rounded-full bg-[#4e7cf5]"
                     />
                   )}
-                  <div className="flex items-start justify-between gap-2">
-                    <GripVertical
-                      className="w-4 h-4 mt-0.5 -ml-1 shrink-0 text-slate-400"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider">
-                        <span className={active ? 'text-sky-700' : 'text-slate-500'}>
-                          #{String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded border ${MODE_BADGE[cue.mode]}`}>
-                          {cue.mode}
-                        </span>
-                        {cue.day > 0 && <span className="text-slate-600">D{cue.day}</span>}
-                      </div>
-                      <div className="text-sm font-bold text-slate-900 truncate mt-1.5">
-                        {cue.title}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        aria-label={`แก้ไข ${cue.title}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingCueIndex(idx);
-                        }}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 transition-colors"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      {state.script.cues.length > 1 && (
-                        <button
-                          aria-label={`ลบ ${cue.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void saveScript(state.script.cues.filter((_, i) => i !== idx));
-                          }}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-red-600 hover:text-white text-slate-600 border border-slate-200 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+
+                  <GripVertical
+                    className={`w-3 h-3 shrink-0 cursor-grab ${
+                      isSelected ? 'text-white/70' : 'text-[#555c70]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={`text-[10px] font-mono font-bold shrink-0 ${
+                      isSelected ? 'text-white/85' : 'text-[#7c8497]'
+                    }`}
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="truncate flex-1 text-[11.5px] font-medium">{cue.title}</span>
+
+                  <span
+                    className={`text-[9px] font-mono uppercase px-1 py-[1px] rounded border shrink-0 ${
+                      isSelected
+                        ? 'bg-black/25 border-white/25 text-white'
+                        : MODE_BADGE[cue.mode]
+                    }`}
+                  >
+                    {cue.mode}
+                  </span>
+
+                  {isLive && (
+                    <span className="text-[8.5px] font-mono font-extrabold bg-red-600 text-white px-1 rounded shrink-0">
+                      PGM
+                    </span>
+                  )}
+                  {isPreview && !isLive && (
+                    <span className="text-[8.5px] font-mono font-extrabold bg-emerald-600 text-white px-1 rounded shrink-0">
+                      PRV
+                    </span>
+                  )}
                 </div>
               );
             })}
           </div>
-        </section>
 
-        {/* CENTER COLUMN: LIVE VOTE, FLOOR OVERRIDE & STATS */}
-        <section
-          className={`${
-            showLeftPanel && showRightPanel
-              ? 'lg:col-span-5 border-r border-slate-200'
-              : showLeftPanel
-              ? 'lg:col-span-9'
-              : showRightPanel
-              ? 'lg:col-span-8 border-r border-slate-200'
-              : 'lg:col-span-12'
-          } overflow-y-auto p-4 space-y-4 bg-[#f1f5f9]`}
-        >
-          {/* Active Cue + Next Up */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3.5 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-widest text-sky-700">
-                  <span className="w-2 h-2 rounded-full bg-sky-500" />
-                  LIVE CUE • DAY {currentCue.day} ({currentCue.timeLabel})
-                </div>
-                <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5 truncate">
-                  {currentCue.title}
-                </h2>
-                {nextCue && (
-                  <div className="text-xs text-slate-600 mt-1 truncate">
-                    <span className="font-mono font-bold uppercase text-slate-700">NEXT UP:</span>{' '}
-                    {nextCue.title}
-                  </div>
-                )}
-              </div>
+          {/* OBS Bottom Scene Toolbar */}
+          <div className="h-7 shrink-0 bg-[#22252f] border-t border-[#12141a] px-1.5 flex items-center justify-between">
+            <div className="flex items-center gap-0.5">
               <button
-                onClick={() => setEditingCueIndex(state.currentCueIndex)}
-                className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-2 rounded-lg flex items-center gap-1.5 shrink-0 text-slate-800 transition-colors"
+                onClick={addNewCue}
+                title="เพิ่ม Scene / Cue ใหม่"
+                className="p-1 rounded hover:bg-[#343948] text-[#cfd5e3] hover:text-white"
               >
-                <Edit3 className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" /> แก้ฉากนี้
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                onClick={deleteSelectedCue}
+                disabled={state.script.cues.length <= 1}
+                title="ลบ Scene ที่เลือก"
+                className="p-1 rounded hover:bg-red-900/60 text-[#cfd5e3] hover:text-red-300 disabled:opacity-35"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                onClick={() => setEditingCueIndex(inspectedCueIndex)}
+                title="แก้ไข Scene ที่เลือก"
+                className="p-1 rounded hover:bg-[#343948] text-[#cfd5e3] hover:text-white"
+              >
+                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                onClick={() => moveCueToSlot(inspectedCueIndex, inspectedCueIndex - 1)}
+                disabled={inspectedCueIndex <= 0}
+                title="ย้ายขึ้น"
+                className="p-1 rounded hover:bg-[#343948] text-[#cfd5e3] hover:text-white disabled:opacity-30"
+              >
+                <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                onClick={() => moveCueToSlot(inspectedCueIndex, inspectedCueIndex + 2)}
+                disabled={inspectedCueIndex >= state.script.cues.length - 1}
+                title="ย้ายลง"
+                className="p-1 rounded hover:bg-[#343948] text-[#cfd5e3] hover:text-white disabled:opacity-30"
+              >
+                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
+            <button
+              onClick={() => socket.emit('operator:resetShow')}
+              title="รีเซ็ตโชว์กลับไปเริ่ม Cue 1"
+              className="p-1 rounded hover:bg-[#343948] text-[#98a0b3] hover:text-amber-300"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
 
-            {currentCue.voteConfig ? (
-              <div className="bg-amber-50/70 border border-amber-300 rounded-xl p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-display text-xs font-bold text-amber-900 uppercase tracking-[0.14em]">
-                    KAHOOT VOTE CONTROL
-                  </div>
-                  <div className="text-xs font-mono font-bold text-slate-700 tabular-nums">
-                    <span className="text-sky-700 uppercase">{vote?.status ?? 'idle'}</span> •{' '}
-                    {vote?.remainingSec ?? currentCue.voteConfig.durationSec}s •{' '}
-                    {vote?.totalVotes ?? 0} votes
-                  </div>
+        {/* -------------------------------------------------------------------
+            DOCK 2: SOURCES & LIVE INTERACTIVE CONTROLS — 3 cols
+            ------------------------------------------------------------------- */}
+        <section className="col-span-3 obs-dock rounded flex flex-col overflow-hidden">
+          <div className="obs-dock-header px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+            <span className="text-[11px] font-bold text-[#dce1ec] tracking-wide shrink-0">
+              Sources
+            </span>
+            <div className="flex items-center gap-0.5 bg-[#191b22] rounded p-0.5">
+              {(
+                [
+                  ['layers', 'Layers', false],
+                  ['vote', 'Vote', Boolean(currentCue.voteConfig)],
+                  ['follow', 'Follow', currentCue.mode === 'follow'],
+                  ['floor', 'Floor', currentCue.floorSettings.fishingActive],
+                ] as Array<[SourcesTab, string, boolean]>
+              ).map(([id, label, hot]) => (
+                <button
+                  key={id}
+                  onClick={() => setSourcesTab(id)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 transition-colors ${
+                    sourcesTab === id
+                      ? 'bg-[#2f5cd4] text-white'
+                      : 'text-[#98a0b3] hover:text-white'
+                  }`}
+                >
+                  {hot && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                  )}
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* TAB 1: OBS LAYERS (LIVE EYE TOGGLES) */}
+          {sourcesTab === 'layers' && (
+            <>
+              <div className="flex-1 overflow-y-auto p-1 space-y-0.5 bg-[#1a1d24]">
+                <div className="px-2 py-1 text-[10px] font-mono text-[#8a92a6] flex items-center justify-between border-b border-[#262a35] mb-1">
+                  <span className="truncate">
+                    {isInspectingLive ? 'LIVE SCENE' : 'PREVIEW SCENE'}: {inspectedCue.title}
+                  </span>
                 </div>
-
-                <div className="text-sm font-bold text-slate-900">{currentCue.voteConfig.question}</div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => socket.emit('operator:startVote', { cueId: currentCue.id })}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> START VOTE
-                  </button>
-                  <button
-                    onClick={() => socket.emit('operator:lockVote')}
-                    disabled={!vote || vote.status !== 'active'}
-                    className="bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-display font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm"
-                  >
-                    <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> LOCK & APPLY
-                  </button>
-                  <button
-                    onClick={() => socket.emit('operator:resetVote')}
-                    className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs px-3 py-2 rounded-lg transition-colors"
-                  >
-                    RESET
-                  </button>
-                </div>
-
-                <div className="space-y-2 pt-1">
-                  {currentCue.voteConfig.options.map((opt) => {
-                    const pct = vote?.percentages[opt.id] ?? 0;
-                    const count = vote?.counts[opt.id] ?? 0;
-                    const isWinner = vote?.winnerOptionId === opt.id;
-                    return (
-                      <div
-                        key={opt.id}
-                        className={`rounded-lg p-2.5 border ${
-                          isWinner
-                            ? 'bg-amber-100/80 border-amber-400'
-                            : 'bg-white border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                            {isWinner && (
-                              <Trophy className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-                            )}
-                            {opt.label}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-sky-700 tabular-nums">
-                              {pct}% ({count})
-                            </span>
-                            <button
-                              onClick={() =>
-                                socket.emit('operator:lockVote', { overrideOptionId: opt.id })
-                              }
-                              className="text-[11px] bg-slate-100 hover:bg-amber-500 hover:text-white border border-slate-300 px-2 py-0.5 rounded font-semibold text-slate-700 transition-colors"
-                            >
-                              Override Win
-                            </button>
-                          </div>
+                {sourceItems.map((item) => {
+                  const selected = selectedSourceId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => setSelectedSourceId(item.id)}
+                      onDoubleClick={() => setEditingCueIndex(inspectedCueIndex)}
+                      className={`flex items-center gap-2 px-2 py-1.5 rounded-[3px] cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[#2f5cd4] text-white'
+                          : 'text-[#cfd5e3] hover:bg-[#272b36]'
+                      } ${!item.visible ? 'opacity-55' : ''}`}
+                    >
+                      <span className="shrink-0">{item.icon}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-medium truncate leading-tight">
+                          {item.label}
                         </div>
-                        <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                          <div
-                            className="h-full transition-all duration-300"
-                            style={{ width: `${pct}%`, backgroundColor: opt.color }}
-                          />
+                        <div
+                          className={`text-[9.5px] truncate leading-tight ${
+                            selected ? 'text-white/75' : 'text-[#7c8497]'
+                          }`}
+                        >
+                          {item.sublabel}
                         </div>
                       </div>
+                      {item.canToggle && item.onToggle && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            item.onToggle?.();
+                          }}
+                          aria-label={`${item.visible ? 'ซ่อน' : 'แสดง'} ${item.label}`}
+                          title={item.visible ? 'คลิกเพื่อซ่อน' : 'คลิกเพื่อแสดง'}
+                          className={`p-1 rounded transition-colors shrink-0 ${
+                            selected
+                              ? 'hover:bg-white/20 text-white'
+                              : item.visible
+                              ? 'text-[#cfd5e3] hover:bg-[#353b4a]'
+                              : 'text-[#666e82] hover:bg-[#353b4a]'
+                          }`}
+                        >
+                          {item.visible ? (
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="h-7 shrink-0 bg-[#22252f] border-t border-[#12141a] px-1.5 flex items-center justify-between">
+                <div className="flex items-center gap-0.5">
+                  <button
+                    onClick={() => setEditingCueIndex(inspectedCueIndex)}
+                    title="แก้ไข Sources / Properties ของฉากนี้"
+                    className="p-1 rounded hover:bg-[#343948] text-[#cfd5e3] hover:text-white flex items-center gap-1 text-[10px]"
+                  >
+                    <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Properties</span>
+                  </button>
+                </div>
+                <span className="text-[9.5px] font-mono text-[#7c8497]">
+                  Double-click = Edit
+                </span>
+              </div>
+            </>
+          )}
+
+          {/* TAB 2: KAHOOT VOTE CONTROL */}
+          {sourcesTab === 'vote' && (
+            <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-[#1a1d24]">
+              {currentCue.voteConfig ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono font-bold text-amber-400 uppercase">
+                      {vote?.status ?? 'idle'} • {vote?.remainingSec ?? currentCue.voteConfig.durationSec}s
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-sky-300 tabular-nums">
+                      {vote?.totalVotes ?? 0} votes
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-white leading-snug">
+                    {currentCue.voteConfig.question}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      onClick={() => socket.emit('operator:startVote', { cueId: currentCue.id })}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-2.5 py-1 rounded flex items-center gap-1"
+                    >
+                      <Play className="w-3 h-3 fill-current" aria-hidden="true" /> START
+                    </button>
+                    <button
+                      onClick={() => socket.emit('operator:lockVote')}
+                      disabled={!vote || vote.status !== 'active'}
+                      className="bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold text-[11px] px-2.5 py-1 rounded flex items-center gap-1"
+                    >
+                      <Square className="w-3 h-3 fill-current" aria-hidden="true" /> LOCK
+                    </button>
+                    <button
+                      onClick={() => socket.emit('operator:resetVote')}
+                      className="obs-btn text-[11px] px-2 py-1 rounded"
+                    >
+                      RESET
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {currentCue.voteConfig.options.map((opt) => {
+                      const pct = vote?.percentages[opt.id] ?? 0;
+                      const count = vote?.counts[opt.id] ?? 0;
+                      const isWinner = vote?.winnerOptionId === opt.id;
+                      return (
+                        <div
+                          key={opt.id}
+                          className={`rounded p-1.5 border ${
+                            isWinner
+                              ? 'bg-amber-950/50 border-amber-500/70'
+                              : 'bg-[#222631] border-[#313646]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[11px] mb-1">
+                            <span className="font-semibold text-[#eceff6] truncate flex items-center gap-1">
+                              {isWinner && (
+                                <Trophy className="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true" />
+                              )}
+                              {opt.label}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono text-[10px] text-sky-300 tabular-nums">
+                                {pct}% ({count})
+                              </span>
+                              <button
+                                onClick={() =>
+                                  socket.emit('operator:lockVote', { overrideOptionId: opt.id })
+                                }
+                                className="obs-btn text-[9.5px] px-1.5 py-0.5 rounded hover:text-amber-300"
+                              >
+                                Win
+                              </button>
+                            </div>
+                          </div>
+                          <div className="h-1.5 bg-[#14161c] rounded-full overflow-hidden">
+                            <div
+                              className="h-full transition-all duration-300"
+                              style={{ width: `${pct}%`, backgroundColor: opt.color }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3 space-y-2">
+                  <div>
+                    ฉาก Live ตอนนี้ ({currentCue.title}) ไม่มีคำถามโหวต
+                  </div>
+                  <button
+                    onClick={() => setEditingCueIndex(state.currentCueIndex)}
+                    className="obs-btn px-2.5 py-1 rounded text-[11px] font-semibold"
+                  >
+                    เปิด Cue Editor เพื่อเพิ่ม Choice โหวต
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: FOLLOW OBJECTS CONTROL */}
+          {sourcesTab === 'follow' && (
+            <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24]">
+              {currentCue.mode === 'follow' ? (
+                <FollowControlPanel
+                  cue={currentCue}
+                  visibility={state.followVisibility}
+                  cameraActive={cameraActive}
+                  trackingMode={calibration.cameraCalibration.mode}
+                  onSetVisible={(visible, objectId) =>
+                    socket.emit('operator:setFollowVisible', { visible, objectId })
+                  }
+                  onResetOrder={() => {
+                    resetFollowOrderRef.current = true;
+                  }}
+                  onSwitchTrackingMode={(mode) =>
+                    updateCalibration((c) => {
+                      c.cameraCalibration.mode = mode;
+                      return c;
+                    })
+                  }
+                />
+              ) : (
+                <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
+                  ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-violet-300">follow</span> (ปัจจุบัน: {currentCue.mode})
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: FLOOR RIVER MINI-MAP OVERRIDE & FISH APPEARANCE */}
+          {sourcesTab === 'floor' && (
+            <div className="flex-1 overflow-y-auto p-2 space-y-2 bg-[#1a1d24]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold tabular-nums">
+                  CAUGHT: {state.fishCaughtCount} (Total {state.fishCaughtTotal})
+                </span>
+                <button
+                  onClick={() =>
+                    socket.emit('operator:manualCatch', {
+                      x: manualPointer?.x ?? 0.32,
+                      y: manualPointer?.y ?? 0.5,
+                    })
+                  }
+                  className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10.5px] px-2.5 py-1 rounded flex items-center gap-1"
+                >
+                  <Fish className="w-3 h-3" aria-hidden="true" /> Catch Fish
+                </button>
+              </div>
+              <div
+                onMouseDown={emitManualFloorPoint}
+                onMouseMove={(e) => {
+                  if (e.buttons === 1) emitManualFloorPoint(e);
+                }}
+                onMouseLeave={() => setManualPointer(null)}
+                className="relative h-36 w-full rounded bg-[#12151c] border border-[#343949] overflow-hidden cursor-crosshair select-none"
+              >
+                <FloorRiverCanvas
+                  floorSettings={currentCue.floorSettings}
+                  layout={calibration.floorRiverLayout}
+                  pointers={activeFloorPointers}
+                  previewOnly
+                  syncedFish={syncedFish}
+                />
+                <div className="pointer-events-none absolute top-1 left-1.5 z-10 text-[9px] text-white/90 font-mono font-bold bg-black/55 px-1.5 py-0.5 rounded tabular-nums">
+                  RIVER • {currentCue.floorSettings.fishCount} fish
+                  {state.clients.floors > 0 ? ' • LIVE SYNC' : ' • PREVIEW'}
+                </div>
+                {manualPointer && (
+                  <div
+                    style={{
+                      left: `${manualPointer.x * 100}%`,
+                      top: `${manualPointer.y * 100}%`,
+                    }}
+                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-amber-400 bg-amber-400/25"
+                  />
+                )}
+              </div>
+
+              {/* FISH APPEARANCE CUSTOMIZER */}
+              <div className="bg-[#212530] border border-[#313646] rounded p-2 space-y-2">
+                <div className="flex items-center justify-between text-[10px] font-mono font-bold text-[#b8c0d4] uppercase">
+                  <span>Fish Appearance (รูปลักษณ์ปลา)</span>
+                  <span className="text-sky-300 tabular-nums">
+                    {(calibration.floorRiverLayout.fishScale ?? 1).toFixed(1)}x
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {(
+                    [
+                      ['mekong', 'Mekong'],
+                      ['catfish', 'ปลาบึก'],
+                      ['koi', 'Koi'],
+                      ['neon', 'Neon'],
+                      ['custom', 'PNG'],
+                    ] as Array<[FishStylePreset, string]>
+                  ).map(([preset, label]) => {
+                    const active = (calibration.floorRiverLayout.fishStyle ?? 'mekong') === preset;
+                    return (
+                      <button
+                        key={preset}
+                        onClick={() =>
+                          updateCalibration((c) => {
+                            c.floorRiverLayout.fishStyle = preset;
+                            return c;
+                          })
+                        }
+                        className={`py-1 px-1 rounded text-[9.5px] font-bold border truncate transition-colors ${
+                          active
+                            ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white'
+                            : 'obs-btn'
+                        }`}
+                      >
+                        {label}
+                      </button>
                     );
                   })}
                 </div>
+
+                {/* Fish Size Slider */}
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className="text-[#98a0b3] shrink-0">ขนาดปลา</span>
+                  <input
+                    aria-label="Fish size scale"
+                    type="range"
+                    min={0.5}
+                    max={2.5}
+                    step={0.1}
+                    value={calibration.floorRiverLayout.fishScale ?? 1}
+                    onChange={(e) =>
+                      updateCalibration((c) => {
+                        c.floorRiverLayout.fishScale = Number(e.target.value);
+                        return c;
+                      })
+                    }
+                    className="flex-1 accent-[#4e7cf5]"
+                  />
+                </div>
+
+                {/* Custom PNG Picker + Upload + Direction */}
+                {(calibration.floorRiverLayout.fishStyle ?? 'mekong') === 'custom' && (
+                  <div className="space-y-1.5 pt-1 border-t border-[#2d3240]">
+                    <div className="flex items-center gap-1">
+                      <select
+                        aria-label="Custom fish image"
+                        value={calibration.floorRiverLayout.fishImageSrc ?? ''}
+                        onChange={(e) =>
+                          updateCalibration((c) => {
+                            c.floorRiverLayout.fishImageSrc = e.target.value || undefined;
+                            return c;
+                          })
+                        }
+                        className="obs-input flex-1 min-w-0 rounded px-1.5 py-1 text-[10px]"
+                      >
+                        <option value="">-- เลือกรูปปลา PNG --</option>
+                        {imageAssets.map((a) => (
+                          <option key={a.filename} value={a.url}>
+                            {a.filename}
+                          </option>
+                        ))}
+                      </select>
+                      <label className="obs-btn-primary cursor-pointer px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 shrink-0">
+                        <Upload className="w-3 h-3" aria-hidden="true" />
+                        {uploadingFishImg ? '...' : 'อัปโหลด'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            setUploadingFishImg(true);
+                            const uploaded = await handleUploadMedia(file);
+                            setUploadingFishImg(false);
+                            if (uploaded) {
+                              updateCalibration((c) => {
+                                c.floorRiverLayout.fishStyle = 'custom';
+                                c.floorRiverLayout.fishImageSrc = uploaded.url;
+                                return c;
+                              });
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-1 text-[9.5px]">
+                      <span className="text-[#98a0b3]">ทิศหัวรูป:</span>
+                      <div className="flex gap-1">
+                        {(
+                          [
+                            [0, 'ขวา →'],
+                            [90, 'ลง ↓'],
+                            [180, 'ซ้าย ←'],
+                            [-90, 'ขึ้น ↑'],
+                          ] as Array<[number, string]>
+                        ).map(([deg, label]) => (
+                          <button
+                            key={deg}
+                            onClick={() =>
+                              updateCalibration((c) => {
+                                c.floorRiverLayout.fishImageRotationDeg = deg;
+                                return c;
+                              })
+                            }
+                            className={`px-1.5 py-0.5 rounded border ${
+                              (calibration.floorRiverLayout.fishImageRotationDeg ?? 0) === deg
+                                ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white'
+                                : 'obs-btn'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                ฉากนี้ไม่มีคำถามโหวต (โหมด:{' '}
-                <span className="font-mono font-bold text-sky-700 uppercase">{currentCue.mode}</span>)
-                — กด “แก้ฉากนี้” หากต้องการเพิ่ม Choice โหวต
-              </div>
-            )}
+            </div>
+          )}
+        </section>
+
+        {/* -------------------------------------------------------------------
+            DOCK 3: AUDIO MIXER / STATS / QUICK SFX — 2 cols
+            ------------------------------------------------------------------- */}
+        <section className="col-span-2 obs-dock rounded flex flex-col overflow-hidden">
+          <div className="obs-dock-header px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+            <span className="text-[11px] font-bold text-[#dce1ec] truncate">Audio Mixer</span>
+            <div className="flex items-center gap-0.5 bg-[#191b22] rounded p-0.5 shrink-0">
+              {(
+                [
+                  ['mixer', 'Mix'],
+                  ['stats', 'Stats'],
+                  ['sfx', 'SFX'],
+                ] as Array<[MixerTab, string]>
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setMixerTab(id)}
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold transition-colors ${
+                    mixerTab === id
+                      ? 'bg-[#2f5cd4] text-white'
+                      : 'text-[#98a0b3] hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {currentCue.mode === 'follow' && (
-            <FollowControlPanel
-              cue={currentCue}
-              visibility={state.followVisibility}
-              cameraActive={cameraActive}
-              trackingMode={calibration.cameraCalibration.mode}
-              onSetVisible={(visible, objectId) =>
-                socket.emit('operator:setFollowVisible', { visible, objectId })
-              }
-              onResetOrder={() => {
-                resetFollowOrderRef.current = true;
-              }}
-              onSwitchTrackingMode={(mode) =>
-                updateCalibration((c) => {
-                  c.cameraCalibration.mode = mode;
-                  return c;
-                })
-              }
-            />
+          {mixerTab === 'mixer' && (
+            <div className="flex-1 min-h-0 bg-[#1a1d24]">
+              <ObsAudioMixer
+                audioTarget={state.audioTarget}
+                masterVolume={state.masterVolume}
+                hasBgm={Boolean(currentCue.audio.bgmSrc)}
+                lastSfxTimestamp={lastSfx?.timestamp ?? 0}
+                onChangeAudio={(audioTarget: AudioTarget, masterVolume: number) =>
+                  socket.emit('operator:setAudioConfig', { audioTarget, masterVolume })
+                }
+              />
+            </div>
           )}
 
-          {/* Interactive Floor Mini-Map (Manual Override) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 flex items-center gap-1.5">
-                  <Fish className="w-4 h-4" aria-hidden="true" /> FLOOR MINI-MAP (MANUAL OVERRIDE)
-                </div>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  คลิกหรือลากบนพื้นที่แม่น้ำเพื่อสร้างคลื่นน้ำ / จับปลาแทนกล้องได้ทันที
-                </p>
-              </div>
-              <button
-                onClick={() =>
-                  socket.emit('operator:manualCatch', {
-                    x: manualPointer?.x ?? 0.32,
-                    y: manualPointer?.y ?? 0.5,
-                  })
-                }
-                className="bg-amber-500 hover:bg-amber-400 text-white font-display font-bold text-xs px-3.5 py-2 rounded-lg flex items-center gap-1.5 shrink-0 transition-colors shadow-sm"
-              >
-                <Fish className="w-4 h-4" aria-hidden="true" /> Catch Fish Now
-              </button>
-            </div>
-
-            <div
-              onMouseDown={emitManualFloorPoint}
-              onMouseMove={(e) => {
-                if (e.buttons === 1) emitManualFloorPoint(e);
-              }}
-              onMouseLeave={() => setManualPointer(null)}
-              className="relative h-44 w-full rounded-xl bg-slate-100 border border-slate-300 overflow-hidden cursor-crosshair select-none"
-            >
-              <div
-                style={{
-                  left: `${calibration.floorRiverLayout.leftPercent}%`,
-                  width: `${calibration.floorRiverLayout.widthPercent}%`,
-                }}
-                className={`absolute inset-y-0 transition-colors border-x-2 border-sky-400 ${
-                  currentCue.floorSettings.riverContamination > 65
-                    ? 'bg-red-200/80'
-                    : currentCue.floorSettings.riverContamination > 35
-                    ? 'bg-amber-200/80'
-                    : 'bg-sky-200/80'
-                }`}
-              >
-                <div className="text-[11px] text-slate-800 font-mono font-bold p-2 tabular-nums">
-                  RIVER ZONE • {currentCue.floorSettings.fishCount} fish
-                </div>
-              </div>
-              <div className="absolute right-3 bottom-2 text-[11px] text-slate-700 font-mono font-semibold tabular-nums">
-                PERFORMER BANK • CAUGHT: {state.fishCaughtCount} (Total {state.fishCaughtTotal})
-              </div>
-              {manualPointer && (
-                <div
-                  style={{
-                    left: `${manualPointer.x * 100}%`,
-                    top: `${manualPointer.y * 100}%`,
-                  }}
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 border-amber-600 bg-amber-400/30"
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Live Stats Override & Quick SFX */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3.5 shadow-sm">
-            <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-700">
-              LIVE STATS OVERRIDE
-            </div>
-            <div className="space-y-2.5">
+          {mixerTab === 'stats' && (
+            <div className="flex-1 overflow-y-auto p-2 space-y-2.5 bg-[#1a1d24]">
               {STAT_LIST.map(({ key, label, color, accent }) => {
                 const val = stats[key as keyof GameStats];
                 return (
-                  <div key={key} className="flex items-center gap-2.5 text-xs">
-                    <span className={`w-16 font-display font-bold ${color}`}>{label}</span>
-                    <button
-                      aria-label={`ลด ${label} 10`}
-                      onClick={() => socket.emit('operator:adjustStats', { delta: { [key]: -10 } })}
-                      className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-red-100 hover:text-red-800 border border-slate-300 font-mono font-bold text-slate-700 transition-colors"
-                    >
-                      -10
-                    </button>
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className={`font-display font-bold ${color}`}>{label}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          aria-label={`ลด ${label} 10`}
+                          onClick={() => socket.emit('operator:adjustStats', { delta: { [key]: -10 } })}
+                          className="obs-btn px-1.5 py-0 rounded text-[9.5px] font-mono"
+                        >
+                          -10
+                        </button>
+                        <span className="w-8 text-center font-mono font-bold tabular-nums text-white">
+                          {val}%
+                        </span>
+                        <button
+                          aria-label={`เพิ่ม ${label} 10`}
+                          onClick={() => socket.emit('operator:adjustStats', { delta: { [key]: 10 } })}
+                          className="obs-btn px-1.5 py-0 rounded text-[9.5px] font-mono"
+                        >
+                          +10
+                        </button>
+                      </div>
+                    </div>
                     <input
                       aria-label={`${label} percentage`}
                       type="range"
@@ -1105,33 +1935,22 @@ export const OperatorPage: React.FC = () => {
                           stats: { [key]: Number(e.target.value) },
                         })
                       }
-                      className={`flex-1 ${accent}`}
+                      className={`w-full h-1.5 ${accent}`}
                     />
-                    <span className="w-11 text-right font-mono font-bold tabular-nums text-slate-900">
-                      {val}%
-                    </span>
-                    <button
-                      aria-label={`เพิ่ม ${label} 10`}
-                      onClick={() => socket.emit('operator:adjustStats', { delta: { [key]: 10 } })}
-                      className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 border border-slate-300 font-mono font-bold text-slate-700 transition-colors"
-                    >
-                      +10
-                    </button>
                   </div>
                 );
               })}
             </div>
+          )}
 
-            <div className="pt-3 border-t border-slate-200">
-              <div className="font-display text-[11px] uppercase tracking-wider text-slate-700 mb-2 font-bold">
-                QUICK SFX PAD
-              </div>
-              <div className="flex flex-wrap gap-2">
+          {mixerTab === 'sfx' && (
+            <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24]">
+              <div className="grid grid-cols-2 gap-1.5">
                 {QUICK_SFX.map(({ sfx, label, icon }) => (
                   <button
                     key={sfx}
                     onClick={() => socket.emit('operator:playSfx', { sfx })}
-                    className="text-xs font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-slate-800 transition-colors"
+                    className="obs-btn py-2 px-2 rounded flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold"
                   >
                     {icon}
                     <span>{label}</span>
@@ -1139,303 +1958,294 @@ export const OperatorPage: React.FC = () => {
                 ))}
               </div>
             </div>
-          </div>
+          )}
         </section>
 
-        {/* RIGHT COLUMN: CAMERA (4 MODES), WARPING & QR (4 cols) — kept mounted when hidden so camera tracking stays live */}
-        <section
-          className={
-            showRightPanel
-              ? 'lg:col-span-4 bg-white flex flex-col overflow-hidden'
-              : 'hidden'
-          }
-        >
-          <div className="flex items-stretch border-b border-slate-200">
-            <div
-              role="tablist"
-              aria-label="Stage setup panels"
-              className="flex-1 grid grid-cols-3 text-xs font-display font-bold tracking-wider"
-            >
+        {/* -------------------------------------------------------------------
+            DOCK 4: SCENE TRANSITIONS / CAMERA / WARP / QR & NET — 2 cols
+            ------------------------------------------------------------------- */}
+        <section className="col-span-2 obs-dock rounded flex flex-col overflow-hidden">
+          <div className="obs-dock-header px-1.5 py-1 flex items-center justify-between gap-1 shrink-0">
+            <div className="flex items-center gap-0.5 bg-[#191b22] rounded p-0.5 w-full justify-between">
               {(
                 [
-                  ['camera', 'Camera', Camera],
-                  ['warp', 'Warping', Grid],
-                  ['network', 'QR & Net', QrCode],
-                ] as const
-              ).map(([tabId, label, Icon]) => {
-                const selected = rightTab === tabId;
-                return (
-                  <button
-                    key={tabId}
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setRightTab(tabId)}
-                    className={`py-3 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-                      selected
-                        ? 'border-sky-600 text-sky-800 bg-sky-50/80'
-                        : 'border-transparent text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
-                  </button>
-                );
-              })}
+                  ['transition', 'Trans'],
+                  ['camera', 'Cam'],
+                  ['warp', 'Warp'],
+                  ['network', 'QR'],
+                ] as Array<[SetupTab, string]>
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setSetupTab(id)}
+                  className={`flex-1 py-0.5 rounded text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors ${
+                    setupTab === id
+                      ? 'bg-[#2f5cd4] text-white'
+                      : 'text-[#98a0b3] hover:text-white'
+                  }`}
+                >
+                  {id === 'camera' && cameraActive && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  )}
+                  {label}
+                </button>
+              ))}
             </div>
-            <button
-              onClick={() => setShowRightPanel(false)}
-              aria-label="ซ่อนแถบ Camera / Setup"
-              title="ซ่อนแถบด้านขวา (กล้องยังทำงานต่อได้)"
-              className="inline-flex items-center justify-center px-2.5 border-l border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-            >
-              <PanelRightClose className="w-4 h-4" aria-hidden="true" />
-            </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {/* TAB 1: 4-MODE CAMERA TRACKING */}
-            {rightTab === 'camera' && (
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
+          <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24] space-y-2.5 text-[11px]">
+            {/* SUB-TAB 1: SCENE TRANSITIONS */}
+            {setupTab === 'transition' && (
+              <div className="space-y-2.5">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-mono text-[#98a0b3] uppercase block">
+                    Transition Type
+                  </label>
+                  <select
+                    aria-label="Scene Transition Type"
+                    value={state.transition.type}
+                    onChange={(e) =>
+                      socket.emit('operator:setTransitionConfig', {
+                        type: e.target.value as TransitionType,
+                      })
+                    }
+                    className="obs-input w-full rounded px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <option value="cut">Cut</option>
+                    <option value="fade">Fade</option>
+                    <option value="fade_to_black">Fade to Black</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-mono text-[#98a0b3] uppercase">
+                      Duration
+                    </label>
+                    <span className="text-[10px] font-mono text-sky-300 tabular-nums">
+                      {state.transition.durationMs} ms
+                    </span>
+                  </div>
+                  <input
+                    aria-label="Transition Duration ms"
+                    type="number"
+                    min={0}
+                    max={5000}
+                    step={50}
+                    value={state.transition.durationMs}
+                    onChange={(e) =>
+                      socket.emit('operator:setTransitionConfig', {
+                        durationMs: Number(e.target.value),
+                      })
+                    }
+                    className="obs-input w-full rounded px-2 py-1 text-[11px] font-mono tabular-nums"
+                  />
+                  <div className="grid grid-cols-4 gap-1 pt-0.5">
+                    {[150, 300, 600, 1000].map((ms) => (
+                      <button
+                        key={ms}
+                        onClick={() =>
+                          socket.emit('operator:setTransitionConfig', { durationMs: ms })
+                        }
+                        className={`py-0.5 rounded text-[9.5px] font-mono border ${
+                          state.transition.durationMs === ms
+                            ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white'
+                            : 'obs-btn'
+                        }`}
+                      >
+                        {ms}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[#292d38] space-y-1.5">
+                  <div className="text-[10px] text-[#8a92a6]">
+                    ส่งเอฟเฟกต์ไปยัง Wall & Floor จริงทุกครั้งที่กด Transition / เปลี่ยนฉาก
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 2: CAMERA TRACKING CONFIG */}
+            {setupTab === 'camera' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1">
                   <button
                     onClick={() =>
                       cameraActive ? stopCamera() : void startCamera(selectedCameraId || undefined)
                     }
-                    className={`flex-1 py-2.5 rounded-lg text-xs font-display font-bold tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-sm ${
+                    className={`flex-1 py-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 ${
                       cameraActive
-                        ? 'bg-red-50 border border-red-300 text-red-700 hover:bg-red-100'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        ? 'bg-red-900/60 border border-red-600/60 text-red-200 hover:bg-red-800/70'
+                        : 'bg-emerald-700 hover:bg-emerald-600 text-white'
                     }`}
                   >
                     {cameraActive ? (
                       <>
-                        <CameraOff className="w-4 h-4" aria-hidden="true" /> ปิดกล้อง
+                        <CameraOff className="w-3.5 h-3.5" aria-hidden="true" /> Stop Cam
                       </>
                     ) : (
                       <>
-                        <Camera className="w-4 h-4" aria-hidden="true" /> เปิดกล้อง Tracking
+                        <Camera className="w-3.5 h-3.5" aria-hidden="true" /> Start Cam
                       </>
                     )}
                   </button>
-                  {cameras.length > 1 && (
-                    <select
-                      aria-label="Select webcam device"
-                      value={selectedCameraId}
-                      onChange={(e) => {
-                        setSelectedCameraId(e.target.value);
-                        if (cameraActive) void startCamera(e.target.value);
-                      }}
-                      className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-xs max-w-[140px] text-slate-800"
-                    >
-                      {cameras.map((c, i) => (
-                        <option key={c.deviceId} value={c.deviceId}>
-                          {c.label || `Camera ${i + 1}`}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  <button
+                    onClick={() => setPreviewFeed('camera')}
+                    title="แสดงภาพกล้องบนจอ Preview ด้านบน"
+                    className="obs-btn px-2 py-1.5 rounded text-[10px] font-bold"
+                  >
+                    View
+                  </button>
                 </div>
 
-                <video ref={videoRef} playsInline muted className="hidden" />
-                <div className="relative rounded-xl overflow-hidden bg-slate-100 border border-slate-300 aspect-[4/3]">
-                  <canvas
-                    ref={camCanvasRef}
-                    width={480}
-                    height={360}
-                    onMouseDown={handleCamMouseDown}
-                    onMouseMove={handleCamMouseMove}
-                    onMouseUp={() => setDraggingCamCorner(null)}
-                    onMouseLeave={() => setDraggingCamCorner(null)}
-                    className={`w-full h-full object-contain ${
-                      pickingColor ? 'cursor-crosshair' : 'cursor-pointer'
-                    }`}
-                  />
-                  {!cameraActive && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-xs text-slate-600 p-5 text-center leading-relaxed">
-                      <Camera className="w-8 h-8 mb-2 text-slate-400" aria-hidden="true" />
-                      กด “เปิดกล้อง Tracking” เพื่อเริ่มจับการเคลื่อนไหว
-                      <br />
-                      และลากหมุด 4 มุม (TL / TR / BR / BL) ให้ตรงกรอบพื้นเวที
-                    </div>
-                  )}
-                </div>
+                {cameras.length > 1 && (
+                  <select
+                    aria-label="Select webcam device"
+                    value={selectedCameraId}
+                    onChange={(e) => {
+                      setSelectedCameraId(e.target.value);
+                      if (cameraActive) void startCamera(e.target.value);
+                    }}
+                    className="obs-input w-full rounded px-2 py-1 text-[10.5px]"
+                  >
+                    {cameras.map((c, i) => (
+                      <option key={c.deviceId} value={c.deviceId}>
+                        {c.label || `Camera ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <CameraDetectionSummary summaryRef={detectionSummaryRef} cameraActive={cameraActive} />
 
-                <div className="text-[11px] font-mono font-semibold bg-sky-50 border border-sky-200 px-3 py-2 rounded-lg text-sky-900">
-                  {trackerStatus}
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      ['ml5', 'ml5 Pose'],
+                      ['mediapipe', 'MediaPipe'],
+                      ['color', 'Color'],
+                      ['motion', 'Motion'],
+                    ] as Array<[TrackingMode, string]>
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      onClick={() =>
+                        updateCalibration((c) => {
+                          c.cameraCalibration.mode = mode;
+                          return c;
+                        })
+                      }
+                      className={`py-1 px-1.5 rounded text-[10px] font-bold border ${
+                        calibration.cameraCalibration.mode === mode
+                          ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white'
+                          : 'obs-btn'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
-                <button
-                  role="switch"
-                  aria-checked={Boolean(calibration.cameraCalibration.detectFaces)}
-                  onClick={() =>
-                    updateCalibration((c) => {
-                      c.cameraCalibration.detectFaces = !c.cameraCalibration.detectFaces;
-                      return c;
-                    })
-                  }
-                  className={`w-full flex items-center gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
-                    calibration.cameraCalibration.detectFaces
-                      ? 'bg-rose-50 border-rose-400'
-                      : 'bg-slate-50 border-slate-200 hover:border-slate-400'
-                  }`}
-                >
-                  <ScanFace
-                    className={`w-5 h-5 shrink-0 ${
-                      calibration.cameraCalibration.detectFaces ? 'text-rose-600' : 'text-slate-500'
-                    }`}
-                    aria-hidden="true"
+                <label className="flex items-center justify-between gap-2 bg-[#222631] border border-[#313646] rounded px-2 py-1.5 cursor-pointer">
+                  <span className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                    <ScanFace className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />
+                    Face Detection
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(calibration.cameraCalibration.detectFaces)}
+                    onChange={(e) =>
+                      updateCalibration((c) => {
+                        c.cameraCalibration.detectFaces = e.target.checked;
+                        return c;
+                      })
+                    }
+                    className="accent-rose-500"
                   />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-xs font-bold text-slate-900">ตรวจจับใบหน้า (Face Detection)</span>
-                    <span className="block text-[11px] text-slate-600">
-                      ตีกรอบใบหน้าบนภาพกล้อง — ใช้ได้กับทุกโหมด (ไม่วิเคราะห์อารมณ์)
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${
-                      calibration.cameraCalibration.detectFaces ? 'bg-rose-500' : 'bg-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-[left] ${
-                        calibration.cameraCalibration.detectFaces ? 'left-[18px]' : 'left-0.5'
-                      }`}
-                    />
-                  </span>
-                </button>
+                </label>
 
-                <div>
-                  <div className="font-display text-xs text-slate-700 font-bold uppercase tracking-wider mb-2">
-                    Tracking Engine (4 โหมด)
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                {(calibration.cameraCalibration.mode === 'ml5' ||
+                  calibration.cameraCalibration.mode === 'mediapipe') && (
+                  <div className="grid grid-cols-2 gap-1">
                     {(
                       [
-                        ['ml5', 'ml5.js BodyPose'],
-                        ['mediapipe', 'MediaPipe (Offline)'],
-                        ['color', 'Color Prop'],
-                        ['motion', 'Motion Diff'],
-                      ] as Array<[TrackingMode, string]>
-                    ).map(([mode, label]) => (
+                        ['hands', 'มือ'],
+                        ['feet', 'เท้า'],
+                        ['both', 'มือ+เท้า'],
+                        ['torso', 'ลำตัว'],
+                      ] as Array<[PoseTarget, string]>
+                    ).map(([target, label]) => (
                       <button
-                        key={mode}
-                        aria-pressed={calibration.cameraCalibration.mode === mode}
+                        key={target}
                         onClick={() =>
                           updateCalibration((c) => {
-                            c.cameraCalibration.mode = mode;
+                            c.cameraCalibration.poseTarget = target;
                             return c;
                           })
                         }
-                        className={`py-2.5 px-3 rounded-lg border-2 font-bold text-left transition-colors ${
-                          calibration.cameraCalibration.mode === mode
-                            ? 'bg-sky-50 border-sky-500 text-sky-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                        className={`py-1 rounded text-[10px] border ${
+                          calibration.cameraCalibration.poseTarget === target
+                            ? 'bg-amber-600/80 border-amber-400 text-white font-bold'
+                            : 'obs-btn'
                         }`}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {(calibration.cameraCalibration.mode === 'ml5' ||
-                  calibration.cameraCalibration.mode === 'mediapipe') && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                    <div className="text-xs text-slate-800 font-bold">
-                      จุดบนร่างกายที่ต้องการ Track
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 text-xs">
-                      {(
-                        [
-                          ['hands', 'มือ (แทงฉมวก)'],
-                          ['feet', 'เท้า (เดินลุยน้ำ)'],
-                          ['both', 'มือ + เท้า (Multi)'],
-                          ['torso', 'กลางลำตัว'],
-                        ] as Array<[PoseTarget, string]>
-                      ).map(([target, label]) => (
-                        <button
-                          key={target}
-                          aria-pressed={calibration.cameraCalibration.poseTarget === target}
-                          onClick={() =>
-                            updateCalibration((c) => {
-                              c.cameraCalibration.poseTarget = target;
-                              return c;
-                            })
-                          }
-                          className={`py-2 px-2.5 rounded-lg border transition-colors ${
-                            calibration.cameraCalibration.poseTarget === target
-                              ? 'bg-amber-100 border-amber-500 text-amber-950 font-bold'
-                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 )}
 
                 {calibration.cameraCalibration.mode === 'color' && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-800 font-bold">สีเป้าหมาย (ปลายฉมวก)</span>
-                      <div className="flex items-center gap-2">
-                        <input
-                          aria-label="Target prop color"
-                          type="color"
-                          value={calibration.cameraCalibration.targetHex}
-                          onChange={(e) =>
-                            updateCalibration((c) => {
-                              c.cameraCalibration.targetHex = e.target.value;
-                              return c;
-                            })
-                          }
-                          className="w-8 h-8 rounded cursor-pointer bg-transparent"
-                        />
-                        <button
-                          onClick={() => setPickingColor((p) => !p)}
-                          className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-                            pickingColor
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-white hover:bg-slate-100 border border-slate-300 text-slate-800'
-                          }`}
-                        >
-                          {pickingColor ? 'คลิกบนภาพกล้อง...' : 'จิ้มสีจากกล้อง'}
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex justify-between text-slate-700 mb-1">
-                        <span>Color Tolerance</span>
-                        <span className="font-mono tabular-nums font-bold">
-                          {calibration.cameraCalibration.tolerance}
-                        </span>
-                      </div>
+                  <div className="space-y-1.5 bg-[#222631] border border-[#313646] rounded p-2">
+                    <div className="flex items-center justify-between gap-1">
                       <input
-                        aria-label="Color tolerance"
-                        type="range"
-                        min={15}
-                        max={140}
-                        value={calibration.cameraCalibration.tolerance}
+                        aria-label="Target prop color"
+                        type="color"
+                        value={calibration.cameraCalibration.targetHex}
                         onChange={(e) =>
                           updateCalibration((c) => {
-                            c.cameraCalibration.tolerance = Number(e.target.value);
+                            c.cameraCalibration.targetHex = e.target.value;
                             return c;
                           })
                         }
-                        className="w-full accent-sky-600"
+                        className="w-6 h-6 rounded cursor-pointer bg-transparent"
                       />
+                      <button
+                        onClick={() => {
+                          setPreviewFeed('camera');
+                          setPickingColor((p) => !p);
+                        }}
+                        className={`flex-1 py-1 rounded text-[10px] font-bold ${
+                          pickingColor ? 'bg-amber-600 text-white' : 'obs-btn'
+                        }`}
+                      >
+                        {pickingColor ? 'คลิกบนภาพกล้อง...' : 'จิ้มสีจากกล้อง'}
+                      </button>
                     </div>
+                    <input
+                      aria-label="Color tolerance"
+                      type="range"
+                      min={15}
+                      max={140}
+                      value={calibration.cameraCalibration.tolerance}
+                      onChange={(e) =>
+                        updateCalibration((c) => {
+                          c.cameraCalibration.tolerance = Number(e.target.value);
+                          return c;
+                        })
+                      }
+                      className="w-full accent-[#4e7cf5]"
+                    />
                   </div>
                 )}
 
                 {calibration.cameraCalibration.mode === 'motion' && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
-                    <div className="flex justify-between text-slate-700 mb-1">
-                      <span>Motion Sensitivity</span>
-                      <span className="font-mono tabular-nums font-bold">
+                  <div className="space-y-1 bg-[#222631] border border-[#313646] rounded p-2">
+                    <div className="flex justify-between text-[10px] text-[#98a0b3]">
+                      <span>Sensitivity</span>
+                      <span className="font-mono text-white">
                         {calibration.cameraCalibration.sensitivity}
                       </span>
                     </div>
@@ -1451,13 +2261,13 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="w-full accent-sky-600"
+                      className="w-full accent-[#4e7cf5]"
                     />
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <label className="flex items-center gap-2 cursor-pointer text-slate-800 font-medium">
+                <div className="flex items-center justify-between text-[10px] pt-0.5">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[#cfd5e3]">
                     <input
                       type="checkbox"
                       checked={calibration.cameraCalibration.mirrorX}
@@ -1467,9 +2277,9 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="accent-sky-600 w-4 h-4"
+                      className="accent-[#4e7cf5]"
                     />
-                    <span>Mirror ซ้าย-ขวา</span>
+                    Mirror X
                   </label>
                   <button
                     onClick={() =>
@@ -1483,44 +2293,42 @@ export const OperatorPage: React.FC = () => {
                         return c;
                       })
                     }
-                    className="text-sky-700 hover:underline font-semibold"
+                    className="text-sky-400 hover:underline font-semibold"
                   >
-                    รีเซ็ตกรอบ 4 มุมกล้อง
+                    Reset 4 มุม
                   </button>
                 </div>
               </div>
             )}
 
-            {/* TAB 2: 4-POINT PROJECTOR WARPING & RIVER LAYOUT */}
-            {rightTab === 'warp' && (
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-2">
+            {/* SUB-TAB 3: 4-POINT PROJECTOR WARPING & RIVER LAYOUT */}
+            {setupTab === 'warp' && (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-1">
                   <button
-                    aria-pressed={warpTarget === 'wall'}
                     onClick={() => setWarpTarget('wall')}
-                    className={`py-2.5 rounded-lg font-display font-bold border-2 transition-colors ${
+                    className={`py-1 rounded text-[10.5px] font-bold border ${
                       warpTarget === 'wall'
-                        ? 'bg-amber-50 border-amber-500 text-amber-900'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                        ? 'bg-amber-600/80 border-amber-400 text-white'
+                        : 'obs-btn'
                     }`}
                   >
-                    Wall Projector
+                    Wall Warp
                   </button>
                   <button
-                    aria-pressed={warpTarget === 'floor'}
                     onClick={() => setWarpTarget('floor')}
-                    className={`py-2.5 rounded-lg font-display font-bold border-2 transition-colors ${
+                    className={`py-1 rounded text-[10.5px] font-bold border ${
                       warpTarget === 'floor'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                        ? 'bg-emerald-700 border-emerald-400 text-white'
+                        : 'obs-btn'
                     }`}
                   >
-                    Floor Projector
+                    Floor Warp
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3">
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+                <div className="flex items-center justify-between bg-[#222631] border border-[#313646] rounded px-2 py-1.5">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[10.5px]">
                     <input
                       type="checkbox"
                       checked={activeWarp.showGrid}
@@ -1531,9 +2339,9 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="accent-sky-600 w-4 h-4"
+                      className="accent-[#4e7cf5]"
                     />
-                    <span>แสดง Calibration Grid</span>
+                    Grid Overlay
                   </label>
                   <button
                     onClick={() =>
@@ -1549,72 +2357,70 @@ export const OperatorPage: React.FC = () => {
                         return c;
                       })
                     }
-                    className="text-sky-700 hover:underline font-semibold"
+                    className="text-[10px] text-sky-400 hover:underline font-semibold"
                   >
-                    Reset 4 มุม
+                    Reset
                   </button>
                 </div>
 
-                <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                  {(['Top-Left (TL)', 'Top-Right (TR)', 'Bottom-Right (BR)', 'Bottom-Left (BL)'] as const).map(
-                    (label, idx) => {
-                      const pt = activeWarp.corners[idx];
-                      return (
-                        <div key={label} className="space-y-1">
-                          <div className="flex justify-between font-bold text-slate-800">
-                            <span>{label}</span>
-                            <span className="font-mono text-sky-700 tabular-nums">
-                              ({pt.x.toFixed(2)}, {pt.y.toFixed(2)})
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              aria-label={`${label} X`}
-                              type="range"
-                              min={-0.2}
-                              max={1.2}
-                              step={0.005}
-                              value={pt.x}
-                              onChange={(e) =>
-                                updateCalibration((c) => {
-                                  const target = warpTarget === 'wall' ? c.wallWarp : c.floorWarp;
-                                  target.corners[idx].x = Number(e.target.value);
-                                  return c;
-                                })
-                              }
-                              className="accent-sky-600"
-                            />
-                            <input
-                              aria-label={`${label} Y`}
-                              type="range"
-                              min={-0.2}
-                              max={1.2}
-                              step={0.005}
-                              value={pt.y}
-                              onChange={(e) =>
-                                updateCalibration((c) => {
-                                  const target = warpTarget === 'wall' ? c.wallWarp : c.floorWarp;
-                                  target.corners[idx].y = Number(e.target.value);
-                                  return c;
-                                })
-                              }
-                              className="accent-amber-600"
-                            />
-                          </div>
+                <div className="space-y-2 bg-[#222631] border border-[#313646] rounded p-2">
+                  {(['TL', 'TR', 'BR', 'BL'] as const).map((label, idx) => {
+                    const pt = activeWarp.corners[idx];
+                    return (
+                      <div key={label} className="space-y-0.5">
+                        <div className="flex justify-between text-[10px] font-mono">
+                          <span className="font-bold text-[#dce1ec]">{label}</span>
+                          <span className="text-sky-300 tabular-nums">
+                            {pt.x.toFixed(2)}, {pt.y.toFixed(2)}
+                          </span>
                         </div>
-                      );
-                    }
-                  )}
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            aria-label={`${label} X`}
+                            type="range"
+                            min={-0.2}
+                            max={1.2}
+                            step={0.005}
+                            value={pt.x}
+                            onChange={(e) =>
+                              updateCalibration((c) => {
+                                const target = warpTarget === 'wall' ? c.wallWarp : c.floorWarp;
+                                target.corners[idx].x = Number(e.target.value);
+                                return c;
+                              })
+                            }
+                            className="accent-[#4e7cf5]"
+                          />
+                          <input
+                            aria-label={`${label} Y`}
+                            type="range"
+                            min={-0.2}
+                            max={1.2}
+                            step={0.005}
+                            value={pt.y}
+                            onChange={(e) =>
+                              updateCalibration((c) => {
+                                const target = warpTarget === 'wall' ? c.wallWarp : c.floorWarp;
+                                target.corners[idx].y = Number(e.target.value);
+                                return c;
+                              })
+                            }
+                            className="accent-amber-500"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                  <div className="font-display font-bold text-emerald-800 flex items-center gap-1.5 uppercase tracking-wider">
-                    <Sliders className="w-3.5 h-3.5" aria-hidden="true" /> Floor River Layout
+                <div className="space-y-1.5 bg-[#222631] border border-[#313646] rounded p-2">
+                  <div className="text-[10px] font-mono font-bold text-emerald-400 uppercase flex items-center gap-1">
+                    <Grid className="w-3 h-3" aria-hidden="true" /> Floor River Layout
                   </div>
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-medium">
-                      <span>ระยะจากขอบซ้าย</span>
-                      <span className="font-mono tabular-nums font-bold">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px] text-[#98a0b3]">
+                      <span>Left Offset</span>
+                      <span className="font-mono text-white">
                         {calibration.floorRiverLayout.leftPercent}%
                       </span>
                     </div>
@@ -1630,13 +2436,11 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="w-full accent-emerald-600"
+                      className="w-full accent-emerald-500"
                     />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-medium">
-                      <span>ความกว้างแม่น้ำ</span>
-                      <span className="font-mono tabular-nums font-bold">
+                    <div className="flex justify-between text-[10px] text-[#98a0b3]">
+                      <span>River Width</span>
+                      <span className="font-mono text-white">
                         {calibration.floorRiverLayout.widthPercent}%
                       </span>
                     </div>
@@ -1652,13 +2456,11 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="w-full accent-emerald-600"
+                      className="w-full accent-emerald-500"
                     />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-medium">
-                      <span>ความเร็วกระแสน้ำ</span>
-                      <span className="font-mono tabular-nums font-bold">
+                    <div className="flex justify-between text-[10px] text-[#98a0b3]">
+                      <span>Flow Speed</span>
+                      <span className="font-mono text-white">
                         {calibration.floorRiverLayout.flowSpeed.toFixed(1)}x
                       </span>
                     </div>
@@ -1675,13 +2477,11 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="w-full accent-sky-600"
+                      className="w-full accent-sky-500"
                     />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-medium">
-                      <span>รัศมีจับปลา (Hitbox)</span>
-                      <span className="font-mono tabular-nums font-bold">
+                    <div className="flex justify-between text-[10px] text-[#98a0b3]">
+                      <span>Hitbox</span>
+                      <span className="font-mono text-white">
                         {Math.round(calibration.floorRiverLayout.fishHitRadius * 100)}%
                       </span>
                     </div>
@@ -1698,84 +2498,242 @@ export const OperatorPage: React.FC = () => {
                           return c;
                         })
                       }
-                      className="w-full accent-amber-600"
+                      className="w-full accent-amber-500"
                     />
                   </div>
                 </div>
               </div>
             )}
 
-            {/* TAB 3: NETWORK & AUDIENCE QR CODE */}
-            {rightTab === 'network' && (
-              <div className="space-y-4 text-xs">
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center text-center space-y-3">
+            {/* SUB-TAB 4: QR & NETWORK */}
+            {setupTab === 'network' && (
+              <div className="space-y-2.5">
+                <div className="flex flex-col items-center gap-2 bg-[#222631] border border-[#313646] rounded p-2">
                   {qrDataUrl && (
-                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
-                      <img src={qrDataUrl} alt="Audience Vote QR" className="w-44 h-44" />
+                    <div className="bg-white p-1.5 rounded">
+                      <img src={qrDataUrl} alt="Audience Vote QR" className="w-24 h-24" />
                     </div>
                   )}
-                  <div className="font-mono font-semibold text-sky-900 break-all bg-white px-3 py-2 rounded-lg w-full border border-slate-300">
+                  <div className="font-mono text-[9.5px] text-sky-300 break-all text-center w-full bg-[#151820] px-1.5 py-1 rounded border border-[#2d3240]">
                     {state.network.activeVoteUrl}
                   </div>
-                  <div className="flex gap-2 w-full">
+                  <div className="flex gap-1 w-full">
                     <button
                       onClick={() => {
                         void navigator.clipboard.writeText(state.network.activeVoteUrl);
                         setCopiedUrl(true);
                         setTimeout(() => setCopiedUrl(false), 1800);
                       }}
-                      className="flex-1 bg-white hover:bg-slate-100 border border-slate-300 py-2 rounded-lg font-semibold text-slate-800 flex items-center justify-center gap-1.5 transition-colors"
+                      className="obs-btn flex-1 py-1 rounded text-[10px] font-semibold flex items-center justify-center gap-1"
                     >
                       {copiedUrl ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                        <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Copy className="w-3 h-3" aria-hidden="true" />
                       )}
-                      {copiedUrl ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}
+                      {copiedUrl ? 'Copied' : 'Copy'}
                     </button>
                     <button
                       onClick={() => window.open('/vote', '_blank', 'width=420,height=780')}
-                      className="flex-1 bg-violet-600 hover:bg-violet-500 text-white py-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+                      className="obs-btn-primary flex-1 py-1 rounded text-[10px] font-semibold flex items-center justify-center gap-1"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> ทดสอบหน้าโหวต
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" /> Test
                     </button>
                   </div>
                 </div>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
-                  <div className="font-display font-bold text-slate-800 uppercase tracking-wider">
-                    Public Tunnel URL (สำหรับผู้ชม 4G/5G)
+                <div className="space-y-1.5 bg-[#222631] border border-[#313646] rounded p-2">
+                  <div className="text-[10px] font-mono font-bold text-[#dce1ec] uppercase">
+                    Public Tunnel URL
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    หากผู้ชมไม่ได้ต่อ Wi-Fi เวที ให้รัน{' '}
-                    <code className="font-mono text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded font-semibold">
-                      cloudflared tunnel --url http://localhost:3001
-                    </code>{' '}
-                    แล้ววาง URL ที่นี่ QR Code บนจอกำแพงจะอัปเดตทันที
-                  </p>
                   <input
                     aria-label="Public tunnel URL"
-                    placeholder="https://xxxx.trycloudflare.com (เว้นว่างเพื่อใช้ LAN)"
+                    placeholder="https://xxxx.trycloudflare.com"
                     value={publicUrlInput}
                     onChange={(e) => setPublicUrlInput(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono"
+                    className="obs-input w-full rounded px-2 py-1 text-[10px] font-mono"
                   />
                   <button
                     onClick={() => void savePublicUrl()}
-                    className="w-full bg-sky-600 hover:bg-sky-500 text-white font-display font-bold py-2.5 rounded-lg transition-colors shadow-sm"
+                    className="obs-btn-primary w-full py-1 rounded text-[10.5px] font-bold"
                   >
-                    อัปเดต URL & QR Code
+                    Save URL & QR
                   </button>
-                  <div className="text-[11px] text-slate-600 font-mono">
-                    Auto Local LAN: {state.network.localUrl}
+                  <div className="text-[9.5px] font-mono text-[#7c8497] truncate">
+                    LAN: {state.network.localUrl}
                   </div>
                 </div>
               </div>
             )}
           </div>
         </section>
+
+        {/* -------------------------------------------------------------------
+            DOCK 5: OBS CONTROLS (STACKED ACTION BUTTONS) — 2 cols
+            ------------------------------------------------------------------- */}
+        <section className="col-span-2 obs-dock rounded flex flex-col overflow-hidden">
+          <div className="obs-dock-header px-2.5 py-1 flex items-center justify-between shrink-0">
+            <span className="text-[11px] font-bold text-[#dce1ec]">Controls</span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-[#1a1d24]">
+            <button
+              onClick={() => window.open('/wall', '_blank', 'width=1280,height=720')}
+              className={`w-full py-1.5 px-2 rounded text-[11px] font-semibold flex items-center justify-between border transition-colors ${
+                state.clients.walls > 0
+                  ? 'bg-emerald-800/45 border-emerald-500/60 text-emerald-100 hover:bg-emerald-800/65'
+                  : 'obs-btn'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                Open Wall
+              </span>
+              <span className="text-[10px] font-mono tabular-nums opacity-85">
+                {state.clients.walls}
+              </span>
+            </button>
+
+            <button
+              onClick={() => window.open('/floor', '_blank', 'width=1280,height=720')}
+              className={`w-full py-1.5 px-2 rounded text-[11px] font-semibold flex items-center justify-between border transition-colors ${
+                state.clients.floors > 0
+                  ? 'bg-emerald-800/45 border-emerald-500/60 text-emerald-100 hover:bg-emerald-800/65'
+                  : 'obs-btn'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <ExternalLink className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                Open Floor
+              </span>
+              <span className="text-[10px] font-mono tabular-nums opacity-85">
+                {state.clients.floors}
+              </span>
+            </button>
+
+            <button
+              onClick={() =>
+                cameraActive ? stopCamera() : void startCamera(selectedCameraId || undefined)
+              }
+              className={`w-full py-1.5 px-2 rounded text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
+                cameraActive
+                  ? 'bg-emerald-700/80 border-emerald-400/70 text-white hover:bg-emerald-600/80'
+                  : 'obs-btn'
+              }`}
+            >
+              {cameraActive ? (
+                <>
+                  <CameraOff className="w-3.5 h-3.5" aria-hidden="true" /> Stop Camera
+                </>
+              ) : (
+                <>
+                  <Camera className="w-3.5 h-3.5" aria-hidden="true" /> Start Camera
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => setStudioMode((v) => !v)}
+              aria-pressed={studioMode}
+              className={`w-full py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                studioMode ? 'obs-btn-primary' : 'obs-btn'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+              Studio Mode
+            </button>
+
+            <button
+              onClick={() => socket.emit('operator:setShowQrBadge', { show: !state.showQrBadge })}
+              aria-pressed={state.showQrBadge}
+              className={`w-full py-1.5 px-2 rounded text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
+                state.showQrBadge
+                  ? 'bg-sky-900/60 border-sky-500/60 text-sky-200 hover:bg-sky-800/70'
+                  : 'obs-btn'
+              }`}
+            >
+              <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+              QR Badge: {state.showQrBadge ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              onClick={() => setEditingCueIndex(inspectedCueIndex)}
+              className="obs-btn w-full py-1.5 px-2 rounded text-[11px] font-semibold flex items-center justify-center gap-1.5"
+            >
+              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+              Scene Settings
+            </button>
+
+            <button
+              onClick={() => socket.emit('operator:setBlackout', { blackout: !state.blackout })}
+              aria-pressed={state.blackout}
+              className={`mt-auto w-full py-2 px-2 rounded text-[11px] font-display font-bold tracking-wider flex items-center justify-center gap-1.5 border transition-colors ${
+                state.blackout
+                  ? 'bg-red-600 border-red-400 text-white animate-pulse motion-reduce:animate-none'
+                  : 'bg-red-950/60 hover:bg-red-900/70 border-red-700/60 text-red-200'
+              }`}
+            >
+              <AlertOctagon className="w-3.5 h-3.5" aria-hidden="true" />
+              {state.blackout ? 'BLACKOUT ON' : 'BLACKOUT'}
+            </button>
+          </div>
+        </section>
       </div>
 
+      {/* =====================================================================
+          BOTTOM OBS STATUS BAR
+          ===================================================================== */}
+      <footer className="h-6 shrink-0 bg-[#1f222b] border-t border-[#111318] px-2.5 flex items-center justify-between gap-3 text-[10.5px] font-mono text-[#98a0b3]">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex items-center gap-1.5 shrink-0">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                connected ? 'bg-emerald-500' : 'bg-red-500'
+              }`}
+            />
+            <span className={connected ? 'text-emerald-400' : 'text-red-400'}>
+              {connected ? 'LIVE' : 'DISC'}
+            </span>
+          </span>
+          <span className="tabular-nums shrink-0">
+            WALL: <strong className="text-[#dce1ec]">{state.clients.walls}</strong>
+          </span>
+          <span className="tabular-nums shrink-0">
+            FLOOR: <strong className="text-[#dce1ec]">{state.clients.floors}</strong>
+          </span>
+          <span className="tabular-nums shrink-0">
+            VOTERS: <strong className="text-violet-300">{state.clients.voters}</strong>
+          </span>
+          <span className="hidden lg:inline truncate text-[#b8c0d4]">
+            PGM: #{String(state.currentCueIndex + 1).padStart(2, '0')} {currentCue.title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="hidden sm:inline">
+            CAM:{' '}
+            <strong className={cameraActive ? 'text-emerald-400' : 'text-[#7c8497]'}>
+              {cameraActive ? calibration.cameraCalibration.mode.toUpperCase() : 'OFF'}
+            </strong>
+          </span>
+          <span className="hidden md:inline">
+            TRANS:{' '}
+            <strong className="text-[#dce1ec]">
+              {TRANSITION_LABELS[state.transition.type]} ({state.transition.durationMs}ms)
+            </strong>
+          </span>
+          <span className="flex items-center gap-1">
+            <Volume2 className="w-3 h-3 text-sky-400" aria-hidden="true" />
+            <strong className="text-[#dce1ec] uppercase">
+              {state.audioTarget === 'muted'
+                ? 'MUTED'
+                : `${state.audioTarget} ${Math.round(state.masterVolume * 100)}%`}
+            </strong>
+          </span>
+        </div>
+      </footer>
+
+      {/* CUE / SCENE PROPERTIES EDITOR MODAL */}
       {editingCueIndex !== null && state.script.cues[editingCueIndex] && (
         <CueEditorModal
           cue={state.script.cues[editingCueIndex]}
@@ -1793,7 +2751,9 @@ export const OperatorPage: React.FC = () => {
             );
             if (!ok) return;
             const nextCues = state.script.cues.map((c, i) =>
-              i === editingCueIndex ? updated : { ...c, boxStyles: styles ? structuredClone(styles) : undefined }
+              i === editingCueIndex
+                ? updated
+                : { ...c, boxStyles: styles ? structuredClone(styles) : undefined }
             );
             void saveScript(nextCues);
             setEditingCueIndex(null);
