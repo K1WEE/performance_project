@@ -6,7 +6,7 @@ import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
 
 export const FloorPage: React.FC = () => {
-  const { socket, connected, state, floorPointers, lastForceCatch } = useShowSocket('floor');
+  const { socket, connected, state, floorPointers, lastForceCatch, lastFishClick } = useShowSocket('floor');
   const [showControls, setShowControls] = useState(true);
   const hideTimerRef = useRef<number | null>(null);
 
@@ -59,6 +59,7 @@ export const FloorPage: React.FC = () => {
           layout={state.calibration.floorRiverLayout}
           pointers={activePointers}
           forceCatchEvent={lastForceCatch}
+          fishClickEvent={lastFishClick}
           onFishCaught={(payload) => {
             socket.emit('floor:fishCaught', payload);
           }}

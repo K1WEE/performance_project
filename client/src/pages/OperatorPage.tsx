@@ -48,6 +48,8 @@ import type {
   AudioTarget,
   CalibrationConfig,
   CueMode,
+  FishClickEvent,
+  FishClickResult,
   FishStylePreset,
   FollowPersonUpdate,
   GameStats,
@@ -65,12 +67,13 @@ import type {
 import { IDENTITY_CORNERS } from '@shared/homography';
 import { PersonTracker } from '@shared/personTracker';
 import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
-import { getBoxStyle } from '@shared/boxStyles';
+import { getBoxStyle, patchBoxStyle, resolveBoxScale } from '@shared/boxStyles';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { StageCameraTracker } from '../lib/cameraTracker';
 import { drawDetections, drawTag } from '../lib/drawDetections';
 import { CueEditorModal } from '../components/CueEditorModal';
+import { BoxScaleSlider } from '../components/BoxStyleEditorSection';
 import { FollowControlPanel } from '../components/FollowControlPanel';
 import {
   CameraDetectionSummary,
@@ -80,6 +83,7 @@ import {
 import { StageMonitorPreview, type MonitorFeed } from '../components/StageMonitorPreview';
 import { ObsAudioMixer } from '../components/ObsAudioMixer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
+import { FloorTextStyleEditor } from '../components/FloorTextStyleEditor';
 
 type SourcesTab = 'layers' | 'vote' | 'follow' | 'floor';
 type MixerTab = 'mixer' | 'stats' | 'sfx';
@@ -94,6 +98,8 @@ interface SourceListItem {
   visible: boolean;
   canToggle: boolean;
   onToggle?: () => void;
+  /** Wall HUD box behind this source: its size can be changed from the Properties strip */
+  boxKey?: WallBoxKey;
 }
 
 const STAT_LIST: Array<{ key: StatKey; label: string; color: string; accent: string }> = [
@@ -128,7 +134,8 @@ const TRANSITION_LABELS: Record<TransitionType, string> = {
 };
 
 export const OperatorPage: React.FC = () => {
-  const { socket, connected, state, lastSfx, floorPointers, syncedFish } = useShowSocket('operator');
+  const { socket, connected, state, lastSfx, floorPointers, syncedFish, lastFishClick } =
+    useShowSocket('operator');
   const [uploadingFishImg, setUploadingFishImg] = useState(false);
 
   // OBS Studio Mode & Monitors
@@ -181,6 +188,15 @@ export const OperatorPage: React.FC = () => {
 
   const lastSfxTsRef = useRef(0);
   const [manualPointer, setManualPointer] = useState<Point | null>(null);
+
+  // Floor tab: what clicking a fish does, and the effect shown in its small river preview
+  // (live clicks from the server + local "preview text" tests that never reach the floor)
+  const [fishClickMode, setFishClickMode] = useState<FishClickResult>('catch');
+  const [floorTabFishEvent, setFloorTabFishEvent] = useState<FishClickEvent | null>(null);
+  const fishEventSeqRef = useRef(0);
+  useEffect(() => {
+    if (lastFishClick) setFloorTabFishEvent({ ...lastFishClick, timestamp: ++fishEventSeqRef.current });
+  }, [lastFishClick]);
 
   const refreshMedia = async () => {
     try {
@@ -555,13 +571,6 @@ export const OperatorPage: React.FC = () => {
     });
   };
 
-  const emitManualFloorPoint = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    emitManualFloorPointDirect({ x, y });
-  };
-
   const handleCamMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!state || !camCanvasRef.current) return;
     const rect = camCanvasRef.current.getBoundingClientRect();
@@ -647,6 +656,28 @@ export const OperatorPage: React.FC = () => {
     });
   };
 
+  const boxSizeTag = (boxKey: WallBoxKey) => {
+    const scale = resolveBoxScale(getBoxStyle(inspectedCue, boxKey));
+    return scale === 1 ? '' : ` • ${Math.round(scale * 100)}%`;
+  };
+
+  const setBoxScale = (boxKey: WallBoxKey, scale: number | undefined) => {
+    updateCueByIndex(inspectedCueIndex, (cue) => {
+      cue.boxStyles = patchBoxStyle(cue.boxStyles, boxKey, { scale });
+      return cue;
+    });
+  };
+
+  const applyBoxScaleToAllCues = (boxKey: WallBoxKey) => {
+    const scale = getBoxStyle(inspectedCue, boxKey).scale;
+    void saveScript(
+      state.script.cues.map((cue) => ({
+        ...cue,
+        boxStyles: patchBoxStyle(cue.boxStyles, boxKey, { scale }),
+      }))
+    );
+  };
+
   // Build OBS Sources list for the inspected cue
   const sourceItems: SourceListItem[] = [
     {
@@ -670,7 +701,8 @@ export const OperatorPage: React.FC = () => {
           {
             id: 'hud-telemetry',
             label: 'HUD: Telemetry',
-            sublabel: 'HP / Water / Hunger / Arsenic',
+            sublabel: `HP / Water / Hunger / Arsenic${boxSizeTag('telemetry')}`,
+            boxKey: 'telemetry',
             icon: <Sliders className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />,
             visible: !getBoxStyle(inspectedCue, 'telemetry').hidden,
             canToggle: true,
@@ -679,7 +711,8 @@ export const OperatorPage: React.FC = () => {
           {
             id: 'hud-clock',
             label: 'HUD: Day & Clock',
-            sublabel: `Day ${inspectedCue.day} • ${inspectedCue.timeLabel}`,
+            sublabel: `Day ${inspectedCue.day} • ${inspectedCue.timeLabel}${boxSizeTag('clock')}`,
+            boxKey: 'clock',
             icon: <Monitor className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />,
             visible: !getBoxStyle(inspectedCue, 'clock').hidden,
             canToggle: true,
@@ -688,7 +721,8 @@ export const OperatorPage: React.FC = () => {
           {
             id: 'hud-banner',
             label: 'HUD: Narrative Banner',
-            sublabel: inspectedCue.overlayText.headline || 'No headline',
+            sublabel: `${inspectedCue.overlayText.headline || 'No headline'}${boxSizeTag('banner')}`,
+            boxKey: 'banner',
             icon: <Layers className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />,
             visible: !getBoxStyle(inspectedCue, 'banner').hidden,
             canToggle: true,
@@ -697,7 +731,8 @@ export const OperatorPage: React.FC = () => {
           {
             id: 'hud-qr',
             label: 'QR Badge (Wall Corner)',
-            sublabel: state.showQrBadge ? 'Global ON' : 'Global OFF',
+            sublabel: `${state.showQrBadge ? 'Global ON' : 'Global OFF'}${boxSizeTag('qrBadge')}`,
+            boxKey: 'qrBadge',
             icon: <QrCode className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />,
             visible: state.showQrBadge && !getBoxStyle(inspectedCue, 'qrBadge').hidden,
             canToggle: true,
@@ -716,7 +751,8 @@ export const OperatorPage: React.FC = () => {
           {
             id: 'hud-vote',
             label: 'Kahoot Vote Overlay',
-            sublabel: `${inspectedCue.voteConfig.options.length} choices • ${inspectedCue.voteConfig.durationSec}s`,
+            sublabel: `${inspectedCue.voteConfig.options.length} choices • ${inspectedCue.voteConfig.durationSec}s${boxSizeTag('vote')}`,
+            boxKey: 'vote',
             icon: <Sparkles className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />,
             visible: !getBoxStyle(inspectedCue, 'vote').hidden,
             canToggle: true,
@@ -1132,6 +1168,7 @@ export const OperatorPage: React.FC = () => {
                 manualPointer={manualPointer}
                 onManualFloorPointer={emitManualFloorPointDirect}
                 onManualFloorLeave={() => setManualPointer(null)}
+                fishClickEvent={lastFishClick}
               />
             </div>
           </div>
@@ -1182,6 +1219,27 @@ export const OperatorPage: React.FC = () => {
               )}
               {selectedSource.visible ? 'Hide' : 'Show'}
             </button>
+          )}
+          {selectedSource?.boxKey && (
+            <>
+              <span className="text-[#3e4454]">|</span>
+              <span className="text-[11px] font-medium text-[#98a0b3] shrink-0">ขนาด</span>
+              <BoxScaleSlider
+                key={`${inspectedCueIndex}-${selectedSource.boxKey}`}
+                name={selectedSource.label}
+                value={getBoxStyle(inspectedCue, selectedSource.boxKey).scale}
+                onChange={(scale) => setBoxScale(selectedSource.boxKey!, scale)}
+                commitDelayMs={200}
+                className="w-48 min-w-[150px]"
+              />
+              <button
+                onClick={() => applyBoxScaleToAllCues(selectedSource.boxKey!)}
+                title="ใช้ขนาดกล่องนี้กับทุกฉาก"
+                className="shrink-0 text-[10.5px] font-medium text-[#dce1ec] hover:text-white hover:bg-[#343948] px-1.5 py-0.5 rounded transition-colors"
+              >
+                ทุกฉาก
+              </button>
+            </>
           )}
         </div>
 
@@ -1556,7 +1614,11 @@ export const OperatorPage: React.FC = () => {
                     </button>
                     <button
                       onClick={() => socket.emit('operator:lockVote')}
-                      disabled={!vote || vote.status !== 'active'}
+                      disabled={
+                        !vote ||
+                        vote.status === 'locked' ||
+                        (vote.status === 'idle' && vote.totalVotes === 0)
+                      }
                       className="bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold text-[11px] px-2.5 py-1 rounded flex items-center gap-1"
                     >
                       <Square className="w-3 h-3 fill-current" aria-hidden="true" /> LOCK
@@ -1593,6 +1655,17 @@ export const OperatorPage: React.FC = () => {
                               <span className="font-mono text-[10px] text-sky-300 tabular-nums">
                                 {pct}% ({count})
                               </span>
+                              <button
+                                onClick={() =>
+                                  socket.emit('operator:addVote', { optionId: opt.id, amount: 1 })
+                                }
+                                disabled={!vote || vote.status === 'locked'}
+                                aria-label={`เพิ่ม 1 โหวตให้ ${opt.label}`}
+                                title="เพิ่มโหวตเอง +1"
+                                className="obs-btn text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded hover:text-emerald-300 disabled:opacity-40 disabled:pointer-events-none"
+                              >
+                                +1
+                              </button>
                               <button
                                 onClick={() =>
                                   socket.emit('operator:lockVote', { overrideOptionId: opt.id })
@@ -1660,7 +1733,7 @@ export const OperatorPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 4: FLOOR RIVER MINI-MAP OVERRIDE & FISH APPEARANCE */}
+          {/* TAB 4: FLOOR RIVER — CLICK-TO-CATCH, FLOATING TEXT & FISH APPEARANCE */}
           {sourcesTab === 'floor' && (
             <div className="flex-1 overflow-y-auto p-2 space-y-2 bg-[#1a1d24]">
               <div className="flex items-center justify-between gap-2">
@@ -1679,35 +1752,75 @@ export const OperatorPage: React.FC = () => {
                   <Fish className="w-3 h-3" aria-hidden="true" /> Catch Fish
                 </button>
               </div>
-              <div
-                onMouseDown={emitManualFloorPoint}
-                onMouseMove={(e) => {
-                  if (e.buttons === 1) emitManualFloorPoint(e);
-                }}
-                onMouseLeave={() => setManualPointer(null)}
-                className="relative h-36 w-full rounded bg-[#12151c] border border-[#343949] overflow-hidden cursor-crosshair select-none"
-              >
+
+              {/* What a click on a fish does */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-[#98a0b3] shrink-0">คลิกที่ปลา =</span>
+                <div role="radiogroup" aria-label="ผลเมื่อคลิกที่ปลา" className="grid grid-cols-2 gap-1 flex-1">
+                  {(
+                    [
+                      ['catch', '+1 Fish', 'bg-emerald-600 border-emerald-400'],
+                      ['miss', 'Miss', 'bg-rose-600 border-rose-400'],
+                    ] as Array<[FishClickResult, string, string]>
+                  ).map(([mode, label, activeClass]) => {
+                    const active = fishClickMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setFishClickMode(mode)}
+                        className={`py-1 rounded text-[10.5px] font-bold border transition-colors ${
+                          active ? `${activeClass} text-white` : 'obs-btn'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="relative h-36 w-full rounded bg-[#12151c] border border-[#343949] overflow-hidden select-none">
                 <FloorRiverCanvas
                   floorSettings={currentCue.floorSettings}
                   layout={calibration.floorRiverLayout}
                   pointers={activeFloorPointers}
                   previewOnly
                   syncedFish={syncedFish}
+                  fishClickEvent={floorTabFishEvent}
+                  onFishClick={(hit) => socket.emit('operator:fishClick', { ...hit, result: fishClickMode })}
                 />
                 <div className="pointer-events-none absolute top-1 left-1.5 z-10 text-[9px] text-white/90 font-mono font-bold bg-black/55 px-1.5 py-0.5 rounded tabular-nums">
                   RIVER • {currentCue.floorSettings.fishCount} fish
                   {state.clients.floors > 0 ? ' • LIVE SYNC' : ' • PREVIEW'}
                 </div>
-                {manualPointer && (
-                  <div
-                    style={{
-                      left: `${manualPointer.x * 100}%`,
-                      top: `${manualPointer.y * 100}%`,
-                    }}
-                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-amber-400 bg-amber-400/25"
-                  />
-                )}
+                <div
+                  className={`pointer-events-none absolute bottom-1 right-1.5 z-10 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                    fishClickMode === 'catch' ? 'bg-emerald-700/85 text-white' : 'bg-rose-700/85 text-white'
+                  }`}
+                >
+                  คลิกปลา → {fishClickMode === 'catch' ? '+1 FISH' : 'MISS'}
+                </div>
               </div>
+
+              <FloorTextStyleEditor
+                layout={calibration.floorRiverLayout}
+                onChange={(patch) =>
+                  updateCalibration((c) => {
+                    c.floorRiverLayout = { ...c.floorRiverLayout, ...patch };
+                    return c;
+                  })
+                }
+                onPreview={(kind) =>
+                  setFloorTabFishEvent({
+                    x: 0.5,
+                    y: 0.55,
+                    result: kind,
+                    timestamp: ++fishEventSeqRef.current,
+                  })
+                }
+              />
 
               {/* FISH APPEARANCE CUSTOMIZER */}
               <div className="bg-[#212530] border border-[#313646] rounded p-2 space-y-2">

@@ -36,6 +36,7 @@ export class ShowEngine {
   private lastStatEvent: StatDeltaEvent | null = null;
   private vote: VoteRuntimeState | null = null;
   private voterBallots = new Map<string, string>(); // voterId -> optionId
+  private manualVotes: Record<string, number> = {}; // optionId -> votes added by the Operator
   private voteTimer: ReturnType<typeof setInterval> | null = null;
   private fishCaughtCount = 0;
   private fishCaughtTotal = 0;
@@ -164,6 +165,7 @@ export class ShowEngine {
     this.lastStatEvent = null;
     this.vote = null;
     this.voterBallots.clear();
+    this.manualVotes = {};
     this.fishCaughtCount = 0;
     this.fishCaughtTotal = 0;
     this.blackout = false;
@@ -203,6 +205,7 @@ export class ShowEngine {
     // Reset vote state when changing cue
     this.vote = null;
     this.voterBallots.clear();
+    this.manualVotes = {};
 
     if (applyEnterDelta && cue.statDeltaOnEnter) {
       this.applyStatDeltaInternal(cue.statDeltaOnEnter, cue.title);
@@ -279,9 +282,13 @@ export class ShowEngine {
       return null;
     }
 
+    // Votes the Operator added by hand while this cue's vote was still idle carry into the round
+    const keepManualVotes = this.vote?.status === 'idle' && this.vote.cueId === cue.id;
     this.clearVoteTimer();
     this.voterBallots.clear();
+    if (!keepManualVotes) this.manualVotes = {};
     this.vote = this.buildVoteRuntime(cue, 'active');
+    this.recomputeVoteTallies();
 
     this.callbacks.onSfxTrigger?.('vote_start');
     this.emitState();
@@ -333,6 +340,31 @@ export class ShowEngine {
     return { accepted: true };
   }
 
+  /**
+   * Operator adds votes by hand (e.g. counting raised hands). Allowed while the vote is idle or active.
+   */
+  public addManualVote(optionId: string, amount = 1): { accepted: boolean; reason?: string } {
+    if (!this.vote || this.vote.status === 'locked') {
+      return { accepted: false, reason: 'vote_not_open' };
+    }
+    if (!this.vote.options.some((o) => o.id === optionId)) {
+      return { accepted: false, reason: 'invalid_option' };
+    }
+    const step = Math.trunc(amount);
+    if (!Number.isFinite(step) || step === 0) {
+      return { accepted: false, reason: 'invalid_amount' };
+    }
+    // Never take away more than the Operator added, so audience votes stay untouched
+    const next = Math.max(0, (this.manualVotes[optionId] ?? 0) + step);
+    if (next === (this.manualVotes[optionId] ?? 0)) {
+      return { accepted: false, reason: 'nothing_to_remove' };
+    }
+    this.manualVotes[optionId] = next;
+    this.recomputeVoteTallies();
+    this.callbacks.onVoteUpdate?.(structuredClone(this.vote));
+    return { accepted: true };
+  }
+
   public lockVote(overrideOptionId?: string): VoteRuntimeState | null {
     if (!this.vote) return null;
     this.clearVoteTimer();
@@ -372,6 +404,7 @@ export class ShowEngine {
   public resetVote(): void {
     this.clearVoteTimer();
     this.voterBallots.clear();
+    this.manualVotes = {};
     const cue = this.script.cues[this.currentCueIndex];
     if (cue?.voteConfig) {
       this.vote = this.buildVoteRuntime(cue, 'idle');
@@ -431,7 +464,13 @@ export class ShowEngine {
         counts[optId] += 1;
       }
     }
-    const total = this.voterBallots.size;
+    let total = this.voterBallots.size;
+    for (const [optId, extra] of Object.entries(this.manualVotes)) {
+      if (counts[optId] !== undefined && extra > 0) {
+        counts[optId] += extra;
+        total += extra;
+      }
+    }
     const percentages: Record<string, number> = {};
     for (const opt of this.vote.options) {
       percentages[opt.id] = total > 0 ? Math.round((counts[opt.id] / total) * 100) : 0;

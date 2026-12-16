@@ -1,14 +1,93 @@
 import React, { useState } from 'react';
-import { Copy, Eye, EyeOff, ImageOff, Upload } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImageOff, Minus, Plus, Upload } from 'lucide-react';
 import type { CueBoxStyles, MediaAsset } from '@shared/types';
 import {
+  BOX_SCALE_MAX,
+  BOX_SCALE_MIN,
   STAT_BAR_META,
   WALL_BOX_META,
   hasAnyBoxStyle,
+  normalizeBoxScale,
   patchBoxStyle,
   patchStatBarStyle,
+  resolveBoxScale,
   resolveTextTone,
 } from '@shared/boxStyles';
+import { useDraftValue } from '../lib/useDraftValue';
+
+interface BoxScaleSliderProps {
+  /** Current stored scale (undefined = 100%) */
+  value: number | undefined;
+  /** Called with the value to store (undefined = back to 100%) */
+  onChange: (scale: number | undefined) => void;
+  /** Accessible name, e.g. the box label */
+  name: string;
+  /** Wait this long after the last change before saving (for controls that save to the server) */
+  commitDelayMs?: number;
+  className?: string;
+}
+
+/** Shrink / grow a wall box: slider 50–200% with −/+ steps and a reset */
+export const BoxScaleSlider: React.FC<BoxScaleSliderProps> = ({
+  value,
+  onChange,
+  name,
+  commitDelayMs = 0,
+  className = '',
+}) => {
+  const { draft, update, flush } = useDraftValue(
+    resolveBoxScale({ scale: value }),
+    (next: number) => onChange(normalizeBoxScale(next)),
+    commitDelayMs
+  );
+  const pct = Math.round(draft * 100);
+  const step = (delta: number) =>
+    update(Math.max(BOX_SCALE_MIN, Math.min(BOX_SCALE_MAX, Math.round((draft + delta) * 100) / 100)));
+
+  return (
+    <div className={`flex items-center gap-1 ${className}`}>
+      <button
+        type="button"
+        onClick={() => step(-0.1)}
+        disabled={draft <= BOX_SCALE_MIN}
+        aria-label={`ย่อ ${name}`}
+        className="obs-btn shrink-0 p-0.5 rounded disabled:opacity-40"
+      >
+        <Minus className="w-3 h-3" aria-hidden="true" />
+      </button>
+      <input
+        type="range"
+        aria-label={`ขนาด ${name}`}
+        min={BOX_SCALE_MIN * 100}
+        max={BOX_SCALE_MAX * 100}
+        step={5}
+        value={pct}
+        onChange={(e) => update(Number(e.target.value) / 100)}
+        onPointerUp={flush}
+        className="min-w-0 flex-1 accent-[#4e7cf5]"
+      />
+      <button
+        type="button"
+        onClick={() => step(0.1)}
+        disabled={draft >= BOX_SCALE_MAX}
+        aria-label={`ขยาย ${name}`}
+        className="obs-btn shrink-0 p-0.5 rounded disabled:opacity-40"
+      >
+        <Plus className="w-3 h-3" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={() => update(1)}
+        title="กลับเป็นขนาดปกติ (100%)"
+        className={`shrink-0 w-11 text-right font-mono text-[10.5px] tabular-nums ${
+          pct === 100 ? 'text-[#98a0b3]' : 'text-sky-300 hover:underline'
+        }`}
+      >
+        {pct}%
+      </button>
+    </div>
+  );
+};
 
 interface ImagePickerProps {
   label: string;
@@ -130,7 +209,7 @@ export const BoxStyleEditorSection: React.FC<BoxStyleEditorSectionProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-300">
-            หน้าตากล่องบนจอ Wall (กรอบ / หลอดค่า / ซ่อน)
+            หน้าตากล่องบนจอ Wall (ขนาด / กรอบ / หลอดค่า / ซ่อน)
           </div>
           <p className="text-[11px] text-[#98a0b3] mt-0.5 leading-snug">
             ใส่รูปกรอบ (แนะนำ PNG พื้นใส) แล้วรูปจะถูกยืดเต็มกล่อง ปล่อยว่าง = ใช้กล่องขาวแบบเดิม
@@ -169,6 +248,17 @@ export const BoxStyleEditorSection: React.FC<BoxStyleEditorSectionProps> = ({
                   onToggle={() => onChange(patchBoxStyle(styles, key, { hidden: visible }))}
                 />
               </div>
+              {visible && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10.5px] text-[#98a0b3] font-medium shrink-0">ขนาดกล่อง</span>
+                  <BoxScaleSlider
+                    name={label}
+                    value={box.scale}
+                    onChange={(scale) => onChange(patchBoxStyle(styles, key, { scale }))}
+                    className="flex-1 max-w-xs"
+                  />
+                </div>
+              )}
               {visible && (
                 <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
                   <ImagePicker

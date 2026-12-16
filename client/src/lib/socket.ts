@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import type {
+  FishClickEvent,
   FishSnapshot,
   ShowRuntimeState,
   SfxName,
@@ -44,6 +45,7 @@ export function useShowSocket(role: ClientRole) {
     count: number;
     timestamp: number;
   } | null>(null);
+  const [lastFishClick, setLastFishClick] = useState<FishClickEvent | null>(null);
   const [syncedFish, setSyncedFish] = useState<{
     fish: FishSnapshot[];
     timestamp: number;
@@ -89,6 +91,10 @@ export function useShowSocket(role: ClientRole) {
       setLastWallFishEffect(payload);
     };
 
+    const onFishClick = (payload: FishClickEvent) => {
+      setLastFishClick(payload);
+    };
+
     const onFishState = (payload: { fish: FishSnapshot[]; timestamp: number }) => {
       setSyncedFish(payload);
     };
@@ -102,6 +108,7 @@ export function useShowSocket(role: ClientRole) {
     socket.on('floor:forceCatch', onForceCatch);
     socket.on('wall:fishCaughtEffect', onWallFishEffect);
     socket.on('floor:fishState', onFishState);
+    socket.on('floor:fishClick', onFishClick);
 
     if (socket.connected) {
       socket.emit('client:register', { role });
@@ -117,6 +124,7 @@ export function useShowSocket(role: ClientRole) {
       socket.off('floor:forceCatch', onForceCatch);
       socket.off('wall:fishCaughtEffect', onWallFishEffect);
       socket.off('floor:fishState', onFishState);
+      socket.off('floor:fishClick', onFishClick);
     };
   }, [socket, role]);
 
@@ -128,6 +136,7 @@ export function useShowSocket(role: ClientRole) {
     floorPointers,
     lastForceCatch,
     lastWallFishEffect,
+    lastFishClick,
     syncedFish,
   };
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Fish } from 'lucide-react';
 import type {
   ActiveTransitionEvent,
+  FishClickEvent,
   FishSnapshot,
   Point,
   SceneCue,
@@ -27,6 +28,8 @@ interface StageMonitorPreviewProps {
   manualPointer?: Point | null;
   onManualFloorPointer?: (pt: Point) => void;
   onManualFloorLeave?: () => void;
+  /** Operator fish click (catch / miss) to mirror on the program floor feed */
+  fishClickEvent?: FishClickEvent | null;
 }
 
 const VIRTUAL_W = 1280;
@@ -103,6 +106,7 @@ const FloorMiniPreview: React.FC<{
   manualPointer?: Point | null;
   onManualFloorPointer?: (pt: Point) => void;
   onManualFloorLeave?: () => void;
+  fishClickEvent?: FishClickEvent | null;
 }> = ({
   cue,
   state,
@@ -112,6 +116,7 @@ const FloorMiniPreview: React.FC<{
   manualPointer,
   onManualFloorPointer,
   onManualFloorLeave,
+  fishClickEvent = null,
 }) => {
   const interactive = variant === 'program' && Boolean(onManualFloorPointer);
   const followConfig =
@@ -146,6 +151,7 @@ const FloorMiniPreview: React.FC<{
         pointers={variant === 'program' ? floorPointers : []}
         previewOnly
         syncedFish={variant === 'program' ? syncedFish : null}
+        fishClickEvent={variant === 'program' ? fishClickEvent : null}
       />
 
       {followConfig && (
@@ -194,6 +200,7 @@ export const StageMonitorPreview: React.FC<StageMonitorPreviewProps> = ({
   manualPointer,
   onManualFloorPointer,
   onManualFloorLeave,
+  fishClickEvent = null,
 }) => {
   const [activeFx, setActiveFx] = useState<ActiveTransitionEvent | null>(null);
   const lastSeqRef = useRef<number>(transition?.seq ?? 0);
@@ -225,6 +232,7 @@ export const StageMonitorPreview: React.FC<StageMonitorPreviewProps> = ({
         manualPointer={manualPointer}
         onManualFloorPointer={onManualFloorPointer}
         onManualFloorLeave={onManualFloorLeave}
+        fishClickEvent={fishClickEvent}
       />
     ) : (
       <div className="w-full h-full grid grid-cols-2 gap-0.5 bg-[#0e1015]">
@@ -244,6 +252,7 @@ export const StageMonitorPreview: React.FC<StageMonitorPreviewProps> = ({
             manualPointer={manualPointer}
             onManualFloorPointer={onManualFloorPointer}
             onManualFloorLeave={onManualFloorLeave}
+            fishClickEvent={fishClickEvent}
           />
           <span className="pointer-events-none absolute bottom-1 left-1 text-[8px] font-mono font-bold bg-black/70 text-emerald-300 px-1.5 py-0.5 rounded">
             FLOOR

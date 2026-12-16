@@ -1,11 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import type {
+  FishClickEvent,
+  FishClickResult,
   FishSnapshot,
   FishStylePreset,
   FloorCueSettings,
   FloorRiverLayout,
   TrackingPointer,
 } from '@shared/types';
+import { resolveFloorText } from '@shared/fishing';
 
 interface FloorRiverCanvasProps {
   floorSettings: FloorCueSettings;
@@ -19,6 +22,18 @@ interface FloorRiverCanvasProps {
   syncedFish?: { fish: FishSnapshot[]; timestamp: number } | null;
   /** Called ~18fps on the authoritative Floor Projector to broadcast live fish positions */
   onFishState?: (fish: FishSnapshot[]) => void;
+  /** Operator clicked a fish (already counted by the server): play the catch / miss effect */
+  fishClickEvent?: FishClickEvent | null;
+  /** Makes fish clickable: called with the fish under the mouse. Clicks on open water pass through. */
+  onFishClick?: (hit: { fishId: number; x: number; y: number }) => void;
+}
+
+/** Fish drawn in the last frame, in canvas pixels, for mouse hit-testing */
+interface DrawnFish {
+  id: number;
+  px: number;
+  py: number;
+  radius: number;
 }
 
 interface Fish {
@@ -60,6 +75,14 @@ interface FloatingBadge {
   y: number;
   text: string;
   life: number;
+  color: string;
+  /** Size on the Floor Projector; previews scale it with the fish */
+  fontSize: number;
+}
+
+/** Fish (and text) shrink in small previews so they keep the projector's proportions */
+function previewScaleFor(width: number, isPreview: boolean): number {
+  return isPreview ? Math.max(0.45, Math.min(1, width / 960)) : 1;
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -82,6 +105,8 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
   previewOnly = false,
   syncedFish = null,
   onFishState,
+  fishClickEvent = null,
+  onFishClick,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef({
@@ -137,14 +162,31 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
   const lastRippleSpawnRef = useRef<Map<string, number>>(new Map());
   const nextFishIdRef = useRef(1);
   const lastHandledForceCatchRef = useRef<number>(0);
+  const lastHandledFishClickRef = useRef<number>(fishClickEvent?.timestamp ?? 0);
   const lastFishEmitRef = useRef<number>(0);
+  const drawnFishRef = useRef<DrawnFish[]>([]);
+
+  const pushBadge = (x: number, y: number, kind: FishClickResult) => {
+    const style = resolveFloorText(propsRef.current.layout, kind);
+    if (!style.text.trim()) return;
+    badgesRef.current.push({
+      x,
+      y,
+      text: style.text,
+      life: 1.4,
+      color: style.color,
+      fontSize: style.fontSize,
+    });
+  };
 
   // Spawn splash + catch effect helper
   const triggerCatchEffect = (
     fish: Fish,
     w: number,
     h: number,
-    source: string
+    source: string,
+    /** false when the server already counted this catch (Operator click) */
+    report = true
   ) => {
     const fx = fish.x * w;
     const fy = fish.y * h;
@@ -171,16 +213,145 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
       });
     }
 
-    badgesRef.current.push({
-      x: fx,
-      y: fy,
-      text: '+1 FISH!',
-      life: 1.4,
-    });
+    pushBadge(fx, fy, 'catch');
 
     // Put fish into respawn cooldown
     fish.respawnTimer = 2.6;
-    propsRef.current.onFishCaught?.({ x: fish.x, y: fish.y, source });
+    if (report) {
+      propsRef.current.onFishCaught?.({ x: fish.x, y: fish.y, source });
+    }
+  };
+
+  // A missed grab: small grey splash, the fish darts away
+  const triggerMissEffect = (fish: Fish | null, px: number, py: number) => {
+    ripplesRef.current.push({
+      x: px,
+      y: py,
+      radius: 6,
+      maxRadius: 90,
+      alpha: 0.85,
+      color: '#cbd5e1',
+      lineWidth: 3,
+    });
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
+      const spd = 1.5 + Math.random() * 3.5;
+      particlesRef.current.push({
+        x: px,
+        y: py,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1,
+        maxLife: 0.45 + Math.random() * 0.3,
+        radius: 2 + Math.random() * 3,
+        color: '#e2e8f0',
+      });
+    }
+    pushBadge(px, py, 'miss');
+
+    if (fish) {
+      const canvas = canvasRef.current;
+      const nx = canvas && canvas.width > 0 ? px / canvas.width : fish.x;
+      const ny = canvas && canvas.height > 0 ? py / canvas.height : fish.y;
+      const dx = fish.x - nx;
+      const dy = fish.y - ny;
+      const d = Math.hypot(dx, dy) || 1;
+      fish.vx += (dx / d) * 0.22;
+      fish.vy += (dy / d) * 0.22 + 0.08;
+      fish.scaredTimer = 1.4;
+    }
+  };
+
+  // Operator clicked a fish: play the effect on every canvas (projector and previews).
+  // The server already counted a catch, so it is never reported back from here.
+  useEffect(() => {
+    if (!fishClickEvent || fishClickEvent.timestamp === lastHandledFishClickRef.current) return;
+    lastHandledFishClickRef.current = fishClickEvent.timestamp;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const alive = fishesRef.current.filter((f) => f.respawnTimer <= 0);
+    let target =
+      fishClickEvent.fishId !== undefined
+        ? alive.find((f) => f.id === fishClickEvent.fishId) ?? null
+        : null;
+    if (!target) {
+      let bestDist = 0.08;
+      for (const f of alive) {
+        const d = Math.hypot(f.x - fishClickEvent.x, f.y - fishClickEvent.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = f;
+        }
+      }
+    }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    // Previews draw synced fish, not their own, so the effect goes where the Operator clicked
+    const usePoint = Boolean(propsRef.current.previewOnly) || !target;
+    const px = (usePoint ? fishClickEvent.x : target!.x) * w;
+    const py = (usePoint ? fishClickEvent.y : target!.y) * h;
+
+    if (fishClickEvent.result === 'catch') {
+      // No matching fish (e.g. it already respawned): a stand-in that is not in the river
+      const fish: Fish = target ?? {
+        id: -1,
+        x: fishClickEvent.x,
+        y: fishClickEvent.y,
+        vx: 0,
+        vy: 0,
+        size: 0,
+        phase: 0,
+        hue: 0,
+        scaredTimer: 0,
+        respawnTimer: 0,
+      };
+      if (usePoint) {
+        // Safe to move it: a caught fish is re-placed upstream when it respawns
+        fish.x = fishClickEvent.x;
+        fish.y = fishClickEvent.y;
+      }
+      triggerCatchEffect(fish, w, h, 'manual', false);
+    } else {
+      triggerMissEffect(target, px, py);
+    }
+  }, [fishClickEvent]);
+
+  const findFishAt = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const px = ((clientX - rect.left) / rect.width) * canvas.width;
+    const py = ((clientY - rect.top) / rect.height) * canvas.height;
+    let best: DrawnFish | null = null;
+    let bestDist = Infinity;
+    for (const f of drawnFishRef.current) {
+      const d = Math.hypot(f.px - px, f.py - py);
+      if (d <= f.radius && d < bestDist) {
+        bestDist = d;
+        best = f;
+      }
+    }
+    if (!best) return null;
+    return { fishId: best.id, x: best.px / canvas.width, y: best.py / canvas.height };
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onFishClick || e.button !== 0) return;
+    const hit = findFishAt(e.clientX, e.clientY);
+    if (!hit) return;
+    // Handled here: don't also start the parent's pointer drag
+    e.stopPropagation();
+    e.preventDefault();
+    onFishClick(hit);
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onFishClick) return;
+    const overFish = Boolean(findFishAt(e.clientX, e.clientY));
+    e.currentTarget.style.cursor = overFish ? 'pointer' : '';
   };
 
   // Handle manual Operator Force Catch event (authoritative floor only)
@@ -315,7 +486,7 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
       isPreview: boolean
     ) => {
       const wiggle = Math.sin(t * (scared ? 18 : 8) + phase) * 0.25;
-      const previewFactor = isPreview ? Math.max(0.45, Math.min(1, w / 960)) : 1;
+      const previewFactor = previewScaleFor(w, isPreview);
       const s = baseSize * userScale * previewFactor;
 
       ctx2.save();
@@ -747,9 +918,14 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
       const synced = propsRef.current.syncedFish;
       const useSyncedFish =
         isPreview && Boolean(synced && synced.fish.length > 0 && Date.now() - synced.timestamp < 1500);
+      const drawn: DrawnFish[] = [];
+      // Generous radius so a moving fish is easy to click: about its body length
+      const hitRadiusFor = (size: number) =>
+        Math.max(14, size * fishScale * previewScaleFor(w, isPreview) * 1.6);
 
       if (useSyncedFish && synced) {
         for (const sf of synced.fish) {
+          drawn.push({ id: sf.id, px: sf.x * w, py: sf.y * h, radius: hitRadiusFor(sf.size) });
           drawFishShape(
             ctx,
             sf.x * w,
@@ -828,6 +1004,7 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
             f.vx = -Math.abs(f.vx) - 0.02;
           }
 
+          drawn.push({ id: f.id, px: f.x * w, py: f.y * h, radius: hitRadiusFor(f.size) });
           drawFishShape(
             ctx,
             f.x * w,
@@ -869,6 +1046,7 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
         }
       }
 
+      drawnFishRef.current = drawn;
       ctx.restore(); // unclip river
 
       // Draw crisp shoreline highlight edge
@@ -976,14 +1154,19 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
           badgesRef.current.splice(i, 1);
           continue;
         }
+        const fontPx = Math.max(8, Math.round(b.fontSize * previewScaleFor(w, Boolean(propsRef.current.previewOnly))));
         ctx.save();
         ctx.globalAlpha = Math.min(1, b.life);
-        ctx.font = '900 32px "Noto Sans Thai", sans-serif';
+        ctx.font = `900 ${fontPx}px "Noto Sans Thai", sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = b.color;
         ctx.shadowColor = 'rgba(0,0,0,0.8)';
-        ctx.shadowBlur = 10;
-        ctx.fillText(b.text, b.x, b.y);
+        ctx.shadowBlur = Math.max(4, fontPx * 0.3);
+        // Keep big text fully on screen when the fish was near an edge
+        const halfW = ctx.measureText(b.text).width / 2;
+        const tx = halfW * 2 + 16 < w ? Math.max(halfW + 8, Math.min(w - halfW - 8, b.x)) : w / 2;
+        const ty = Math.max(fontPx + 4, Math.min(h - fontPx * 0.3 - 4, b.y));
+        ctx.fillText(b.text, tx, ty);
         ctx.restore();
       }
 
@@ -1010,5 +1193,12 @@ export const FloorRiverCanvas: React.FC<FloorRiverCanvasProps> = ({
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      onMouseDown={onFishClick ? handleCanvasMouseDown : undefined}
+      onMouseMove={onFishClick ? handleCanvasMouseMove : undefined}
+      className="absolute inset-0 w-full h-full"
+    />
+  );
 };

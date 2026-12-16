@@ -9,6 +9,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import type {
   AudioTarget,
   CalibrationConfig,
+  FishClickResult,
   FishSnapshot,
   FollowPersonUpdate,
   GameStats,
@@ -307,6 +308,13 @@ io.on('connection', (socket) => {
     engine.resetVote();
   });
 
+  // Operator adds votes to a choice by hand (+1 button)
+  socket.on('operator:addVote', (payload?: { optionId?: string; amount?: number }) => {
+    if (typeof payload?.optionId === 'string') {
+      engine.addManualVote(payload.optionId, typeof payload.amount === 'number' ? payload.amount : 1);
+    }
+  });
+
   // Audience Voting
   socket.on(
     'voter:cast',
@@ -358,6 +366,31 @@ io.on('connection', (socket) => {
       timestamp: Date.now(),
     });
   });
+
+  // Operator clicked a fish: count it (+1) or show a miss. The server counts here, so the
+  // floor canvases only play the effect and never report this catch back.
+  socket.on(
+    'operator:fishClick',
+    (payload?: { x?: number; y?: number; fishId?: number; result?: FishClickResult }) => {
+      const result: FishClickResult = payload?.result === 'miss' ? 'miss' : 'catch';
+      const x = Number.isFinite(payload?.x) ? Math.max(0, Math.min(1, payload!.x!)) : 0.5;
+      const y = Number.isFinite(payload?.y) ? Math.max(0, Math.min(1, payload!.y!)) : 0.5;
+      const fishId = Number.isFinite(payload?.fishId) ? payload!.fishId : undefined;
+
+      if (result === 'catch') {
+        engine.handleFishCaught('จับปลาสำเร็จ!');
+        io.emit('wall:fishCaughtEffect', {
+          x,
+          y,
+          count: engine.getState().fishCaughtCount,
+          timestamp: Date.now(),
+        });
+      } else {
+        io.emit('audio:sfx', { sfx: 'splash', timestamp: Date.now() });
+      }
+      io.emit('floor:fishClick', { x, y, fishId, result, timestamp: Date.now() });
+    }
+  );
 
   // Live swimming fish positions from Floor Projector -> Operator previews (~18fps)
   socket.on('floor:fishState', (payload?: { fish?: FishSnapshot[] }) => {

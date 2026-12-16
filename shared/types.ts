@@ -115,6 +115,8 @@ export interface WallBoxStyle {
   frameSrc?: string;
   /** Text colour inside the box. Default: light when a frame is set, dark otherwise */
   textTone?: 'dark' | 'light';
+  /** Size of the whole box and its contents: 1 = normal, 0.5..2 */
+  scale?: number;
 }
 
 export interface StatBarStyle {
@@ -215,6 +217,27 @@ export interface FishSnapshot {
   scared: boolean;
 }
 
+/** What the Operator's click on a fish does: count it (+1) or show a miss */
+export type FishClickResult = 'catch' | 'miss';
+
+/** Broadcast to every floor canvas when the Operator clicks a fish */
+export interface FishClickEvent {
+  x: number; // 0..1 on the floor
+  y: number; // 0..1 on the floor
+  /** Id of the clicked fish (matches the Floor Projector's fish when live-synced) */
+  fishId?: number;
+  result: FishClickResult;
+  timestamp: number;
+}
+
+/** Floating text shown on the floor when a fish is caught or missed */
+export interface FloorCatchTextStyle {
+  text: string;
+  color: string;
+  /** Pixels on the Floor Projector (previews scale it down) */
+  fontSize: number;
+}
+
 export interface FloorRiverLayout {
   leftPercent: number;  // 0..80
   widthPercent: number; // 15..100
@@ -225,6 +248,10 @@ export interface FloorRiverLayout {
   fishImageSrc?: string;
   /** Degrees to rotate custom fish image so head aligns with swimming direction */
   fishImageRotationDeg?: number;
+  /** Floating text on a catch (default "+1 FISH!") */
+  catchText?: Partial<FloorCatchTextStyle>;
+  /** Floating text on a miss (default "MISS!") */
+  missText?: Partial<FloorCatchTextStyle>;
 }
 
 export interface CameraCalibrationConfig {

@@ -15,8 +15,8 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import type { GameStats, SceneCue, ShowRuntimeState, StatKey } from '@shared/types';
-import { getBoxStyle, getStatBarStyle } from '@shared/boxStyles';
+import type { GameStats, SceneCue, ShowRuntimeState, StatKey, WallBoxStyle } from '@shared/types';
+import { getBoxStyle, getStatBarStyle, resolveBoxScale } from '@shared/boxStyles';
 import { WallCanvasBg } from './WallCanvasBg';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
 import { HudBox, StatBar } from './HudBox';
@@ -46,6 +46,15 @@ const STAT_META: Array<{
     icon: <Utensils className="w-5 h-5 text-amber-600" strokeWidth={2.2} aria-hidden="true" />,
   },
 ];
+
+/**
+ * Box size for boxes in the normal layout. `zoom` (not transform) so the box keeps its corner and
+ * the boxes stacked under it move to make room.
+ */
+function zoomStyle(box: WallBoxStyle): React.CSSProperties | undefined {
+  const s = resolveBoxScale(box);
+  return s === 1 ? undefined : { zoom: s };
+}
 
 const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
@@ -231,6 +240,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
             ) : (
               <HudBox
                 boxStyle={telemetryBox}
+                style={zoomStyle(telemetryBox)}
                 className={`w-80 rounded-2xl ${telemetryBox.frameSrc ? 'px-7 py-6' : 'p-5'}`}
                 panelClassName={stats.hp <= 25 ? 'hud-panel-danger' : ''}
               >
@@ -314,6 +324,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
               {!clockBox.hidden && (
                 <HudBox
                   boxStyle={clockBox}
+                  style={zoomStyle(clockBox)}
                   className={`rounded-2xl text-right min-w-[265px] ${clockBox.frameSrc ? 'px-8 py-6' : 'px-6 py-4'}`}
                   panelClassName={
                     stats.arsenic >= 70 ? 'hud-panel-danger' : stats.arsenic >= 40 ? 'hud-panel-amber' : ''
@@ -370,6 +381,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
               {showQrBadge && qrDataUrl && !qrBox.hidden && (
                 <HudBox
                   boxStyle={qrBox}
+                  style={zoomStyle(qrBox)}
                   className={`rounded-2xl flex items-center gap-3 ${qrBox.frameSrc ? 'px-5 py-4' : 'p-2.5'}`}
                 >
                   <img
@@ -395,6 +407,13 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
           {showVoteOverlay && vote && !voteBox.hidden && (
             <HudBox
               boxStyle={voteBox}
+              // Centred with a transform: scale inside the same transform so it grows from its centre
+              // (the separate `scale` property would also scale the -50% offset and push it off-centre)
+              style={
+                resolveBoxScale(voteBox) !== 1
+                  ? { transform: `translate(-50%, -50%) scale(${resolveBoxScale(voteBox)})` }
+                  : undefined
+              }
               className={`pointer-events-auto absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 z-20 w-[calc(100%-4rem)] rounded-3xl ${
                 voteBox.frameSrc ? 'max-w-[52rem] px-12 py-10' : 'max-w-[44rem] p-6'
               }`}
@@ -591,7 +610,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
           {!showVoteOverlay &&
             !bannerBox.hidden &&
             (cue.overlayText.headline || cue.overlayText.subtitle) && (
-              <div className="mx-auto max-w-4xl w-full text-center">
+              <div className="mx-auto max-w-4xl w-full text-center" style={zoomStyle(bannerBox)}>
                 <HudBox
                   boxStyle={bannerBox}
                   className={`rounded-2xl ${

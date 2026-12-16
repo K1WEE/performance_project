@@ -30,6 +30,23 @@ export function getStatBarStyle(cue: Pick<SceneCue, 'boxStyles'>, key: StatKey):
   return cue.boxStyles?.statBars?.[key] ?? {};
 }
 
+export const BOX_SCALE_MIN = 0.5;
+export const BOX_SCALE_MAX = 2;
+
+/** The box size multiplier, clamped; 1 when not set */
+export function resolveBoxScale(style: WallBoxStyle): number {
+  const s = Number(style.scale);
+  if (!Number.isFinite(s) || s <= 0) return 1;
+  return Math.max(BOX_SCALE_MIN, Math.min(BOX_SCALE_MAX, s));
+}
+
+/** Value to store for a chosen size: undefined for the normal size so saved scripts stay small */
+export function normalizeBoxScale(scale: number | undefined): number | undefined {
+  if (scale === undefined || !Number.isFinite(scale)) return undefined;
+  const clamped = Math.max(BOX_SCALE_MIN, Math.min(BOX_SCALE_MAX, Math.round(scale * 100) / 100));
+  return Math.abs(clamped - 1) < 0.001 ? undefined : clamped;
+}
+
 /** Light text by default on a framed box (frames are usually dark art), dark text on the plain panel */
 export function resolveTextTone(style: WallBoxStyle): 'dark' | 'light' {
   return style.textTone ?? (style.frameSrc ? 'light' : 'dark');
