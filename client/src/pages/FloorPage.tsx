@@ -4,6 +4,8 @@ import { useShowSocket } from '../lib/socket';
 import { WarpContainer } from '../components/WarpContainer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
+import { CampfireLayer } from '../components/CampfireLayer';
+import { normalizeCampfireConfig } from '@shared/campfire';
 
 export const FloorPage: React.FC = () => {
   const { socket, connected, state, floorPointers, lastForceCatch, lastFishClick } = useShowSocket('floor');
@@ -76,6 +78,15 @@ export const FloorPage: React.FC = () => {
             className="z-10"
           />
         )}
+
+        {state.currentCue.mode === 'campfire' &&
+          normalizeCampfireConfig(state.currentCue.campfireConfig).display === 'floor' && (
+            <CampfireLayer
+              config={normalizeCampfireConfig(state.currentCue.campfireConfig)}
+              runtime={state.campfire?.cueId === state.currentCue.id ? state.campfire : null}
+              className="z-10"
+            />
+          )}
 
         {/* Daylight Tactical Fishing Active HUD Pill */}
         {state.currentCue.floorSettings.fishingActive && (

@@ -9,6 +9,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import type {
   AudioTarget,
   CalibrationConfig,
+  CampfireGesture,
   FishClickResult,
   FishSnapshot,
   FollowPersonUpdate,
@@ -94,6 +95,9 @@ const engine = new ShowEngine({
     },
     onSfxTrigger: (sfx) => {
       io.emit('audio:sfx', { sfx, timestamp: Date.now() });
+    },
+    onCampfireUpdate: (campfire) => {
+      io.emit('campfire:update', campfire);
     },
   },
 });
@@ -356,6 +360,21 @@ io.on('connection', (socket) => {
         )
       : [];
     io.volatile.emit('follow:people', { people, timestamp: Date.now() });
+  });
+
+  // Campfire cue: a fast arm sweep seen by the Operator camera loop
+  socket.on('campfire:gesture', (payload?: { gesture?: CampfireGesture }) => {
+    if (payload?.gesture === 'up' || payload?.gesture === 'side') {
+      engine.handleCampfireGesture(payload.gesture);
+    }
+  });
+
+  // Campfire cue: Operator moves the scene on by hand (same as the right gesture), or starts it over
+  socket.on('operator:campfireAdvance', () => {
+    engine.handleCampfireGesture('manual');
+  });
+  socket.on('operator:campfireReset', () => {
+    engine.resetCampfire();
   });
 
   // Manual immediate catch trigger from Operator
