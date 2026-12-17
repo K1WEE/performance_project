@@ -36,6 +36,25 @@
       },
       "audio": {
         "sfxOnEnter": "transition"
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -102,37 +121,23 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "textTone": "dark",
+            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "clock": {
-            "hidden": true
-          },
-          "qrBadge": {
-            "hidden": true
-          },
-          "vote": {
+            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "banner": {
-            "hidden": true
-          }
-        },
-        "statBars": {
-          "hp": {
+            "frameSrc": "/media/result-card.png",
+            "hidden": false
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
-          "water": {
-            "hidden": true
-          },
-          "hunger": {
-            "hidden": true
-          },
-          "health": {
-            "hidden": true
-          },
-          "arsenic": {
-            "hidden": true
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
       }
@@ -145,7 +150,7 @@
       "mode": "story",
       "wallMedia": {
         "type": "video",
-        "src": "/media/1797348839096_31098-384511753_medium.mp4",
+        "src": "/media/count10-1.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -165,72 +170,26 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "hidden": true
-          },
-          "qrBadge": {
-            "hidden": true
-          },
-          "vote": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "banner": {
-            "hidden": true
-          }
-        },
-        "statBars": {
-          "hp": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
-          "water": {
-            "hidden": true
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
           },
-          "hunger": {
-            "hidden": true
-          },
-          "health": {
-            "hidden": true
-          },
-          "arsenic": {
-            "hidden": true
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
-      }
-    },
-    {
-      "id": "cue-1797409383535",
-      "title": "กติกา",
-      "day": 0,
-      "timeLabel": "18:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "image",
-        "src": "/media/1797413489255__JPG.jpg",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {}
       }
     },
     {
       "id": "cue-1797350689111",
-      "title": "Day 1 Vote: เลือกสถานที่",
+      "title": "Day 1 Vote: กติกา + เลือกสถานที่",
       "day": 1,
       "timeLabel": "12:00",
       "mode": "vote",
@@ -265,7 +224,7 @@
             "statDelta": {
               "water": 0
             },
-            "imageSrc": "/media/1797349402946_IMG_1222_JPG.jpg"
+            "imageSrc": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg"
           },
           {
             "id": "opt-1797350712866-2",
@@ -275,9 +234,32 @@
             "statDelta": {
               "hunger": 0
             },
-            "imageSrc": "/media/1797349408301_IMG_1217_JPG.jpg"
+            "imageSrc": "/media/river_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg"
           }
         ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -308,13 +290,19 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "banner": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
       }
@@ -372,19 +360,19 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "banner": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "qrBadge": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "vote": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           }
         }
       }
@@ -394,7 +382,7 @@
       "title": "จับปลา",
       "day": 1,
       "timeLabel": "12:00",
-      "mode": "fishing",
+      "mode": "vote",
       "wallMedia": {
         "type": "builtin",
         "src": "",
@@ -415,11 +403,47 @@
       },
       "audio": {},
       "boxStyles": {
-        "statBars": {
-          "hp": {
-            "hidden": true
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
+      },
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1797489850359-1",
+            "label": "ตัวเลือกที่ 1",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            }
+          },
+          {
+            "id": "opt-1797489850359-2",
+            "label": "ตัวเลือกที่ 2",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            }
+          }
+        ]
       }
     },
     {
@@ -449,8 +473,20 @@
       "audio": {},
       "boxStyles": {
         "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
           "qrBadge": {
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
       }
@@ -508,8 +544,20 @@
       },
       "boxStyles": {
         "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
           "banner": {
-            "hidden": false
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
           }
         }
       }
@@ -538,7 +586,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     },
     {
       "id": "cue-1797351962811",
@@ -564,7 +631,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     },
     {
       "id": "cue-1797352237771",
@@ -590,7 +676,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     },
     {
       "id": "cue-1797352254122",
@@ -640,6 +745,25 @@
             }
           }
         ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -666,7 +790,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     },
     {
       "id": "cue-1797352301714",
@@ -692,7 +835,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     },
     {
       "id": "cue-1797352318570",
@@ -742,6 +904,25 @@
             }
           }
         ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -768,7 +949,26 @@
           "hunger": 15
         }
       },
-      "audio": {}
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "banner": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "qrBadge": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
     }
   ]
 }
