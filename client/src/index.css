@@ -124,13 +124,17 @@
   }
 }
 
-/* Custom frame image boxes (set per cue in the Cue Editor) */
-.hud-framed {
-  position: relative;
-  background-color: transparent;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-position: center;
+/* Custom frame image boxes (set per cue in the Cue Editor).
+   In the components layer like .hud-panel, so positioning utilities on a box (e.g. the vote
+   overlay's `absolute`) still win over this `position: relative`. */
+@layer components {
+  .hud-framed {
+    position: relative;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
 }
 
 /* Light text on dark frames: re-colours the dark text utilities used inside the HUD boxes */
