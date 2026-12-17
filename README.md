@@ -61,3 +61,19 @@ npm test        # รัน Unit Tests (ShowEngine & 4-Point Homography)
 npm run typecheck
 npm run build
 ```
+
+## Scene Builder และ Ghost Arcade OSC
+
+เปิด `http://localhost:3001/scene-builder` (หรือกด **Scene Builder** ใน Operator) เพื่อสร้างเลเยอร์เสริมของแต่ละ Cue บนจอ Wall:
+
+1. กด **New** เพื่อเพิ่ม Container หรือ ลาก prop ลงผืนฉาก ระบบจะสร้าง Container แรกให้เอง
+2. ลาก **Campfire**, Text, รูป หรือวิดีโอที่อัปโหลดมาวางใน Container แล้วเลือกเพื่อย้าย ปรับขนาด หมุน ซ่อน หรือล็อก
+3. เมื่อบันทึกแล้ว เลเยอร์จะปรากฏใน `/wall` จริงและใน OBS Preview / Program ของระบบนี้
+
+การเชื่อม Ghost Arcade เป็นตัวเลือกของแต่ละ Cue (ค่าเริ่มต้นปิด):
+
+1. ใน Ghost Arcade เปิด **Settings → Integrations → OSC**, เปิด listener ที่ UDP `8000` และเตรียม VJ clip ที่ต้องการ
+2. ใน Scene Builder เปิด **Enable OSC**, ใส่ IP ของเครื่อง Ghost และ OSC address เช่น `/ghost/vj/a/layer/1/clip/1`
+3. เมื่อ Cue ถูกนำขึ้น Live ผ่าน Transition ระบบจะส่งค่า `1.0` ไปที่ address นั้น
+
+เพื่อความปลอดภัย ระบบยอมส่ง OSC ไปที่ `localhost` หรือ private LAN IPv4 เท่านั้น และล็อกไว้ที่พอร์ต Ghost Arcade มาตรฐาน `8000`.

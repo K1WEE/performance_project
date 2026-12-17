@@ -895,6 +895,14 @@ export const OperatorPage: React.FC = () => {
             <span className="hidden sm:inline">Vote</span>
             <span className="font-mono text-violet-300 tabular-nums">{state.clients.voters}</span>
           </button>
+          <a
+            href="/scene-builder"
+            className="obs-btn px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1"
+            title="เปิด Scene Builder: ลากวางกองไฟ/สื่อเป็น container และตั้ง Ghost Arcade OSC"
+          >
+            <Layers className="w-3 h-3 text-amber-300" aria-hidden="true" />
+            <span className="hidden sm:inline">Scene Builder</span>
+          </a>
         </div>
       </header>
 

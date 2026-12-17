@@ -277,6 +277,78 @@
   }
 }
 
+/* Scene Builder — built-in campfire overlay (no external art asset required) */
+.scene-fire {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 34px;
+  min-height: 34px;
+  filter: drop-shadow(0 0 12px rgba(251, 146, 60, 0.78));
+}
+.scene-fire-log {
+  position: absolute;
+  left: 50%;
+  bottom: 15%;
+  width: 58%;
+  height: 12%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b3a14, #3f1709);
+  border: 1px solid rgba(255, 211, 145, 0.24);
+  transform-origin: center;
+}
+.scene-fire-log-a { transform: translateX(-50%) rotate(25deg); }
+.scene-fire-log-b { transform: translateX(-50%) rotate(-25deg); }
+.scene-fire-flame {
+  position: absolute;
+  left: 50%;
+  bottom: 21%;
+  border-radius: 55% 45% 55% 45%;
+  transform: translateX(-50%) rotate(45deg);
+  transform-origin: 50% 100%;
+  animation: sceneFireFlicker 820ms ease-in-out infinite alternate;
+}
+.scene-fire-flame-outer {
+  width: 51%;
+  height: 67%;
+  background: radial-gradient(ellipse at 45% 75%, #ffd36a 0 14%, #ff8a18 35%, #e33912 73%, rgba(227, 57, 18, 0.08) 100%);
+}
+.scene-fire-flame-mid {
+  width: 34%;
+  height: 49%;
+  bottom: 23%;
+  background: radial-gradient(ellipse at 45% 72%, #fffbd1 0 12%, #ffd13d 43%, #ff6b12 85%);
+  animation-delay: -310ms;
+}
+.scene-fire-flame-core {
+  width: 17%;
+  height: 31%;
+  bottom: 24%;
+  background: #fff7bd;
+  box-shadow: 0 0 14px #ffe37a;
+  animation-delay: -570ms;
+}
+.scene-fire-spark {
+  position: absolute;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: #ffe08a;
+  box-shadow: 0 0 8px #ff9c27;
+  animation: sceneFireSpark 1.55s ease-out infinite;
+}
+.scene-fire-spark-a { left: 37%; bottom: 55%; }
+.scene-fire-spark-b { left: 61%; bottom: 47%; animation-delay: -740ms; }
+@keyframes sceneFireFlicker {
+  from { transform: translateX(-50%) rotate(40deg) scale(0.92, 1.04); }
+  to { transform: translateX(-50%) rotate(49deg) scale(1.08, 0.93); }
+}
+@keyframes sceneFireSpark {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-110%) translateX(15px) scale(0.2); }
+}
+
 /* ============================================================================
    OBS STUDIO (YAMI DARK) THEME — scoped to .obs-theme (Operator, Modal, Home)
    ============================================================================ */

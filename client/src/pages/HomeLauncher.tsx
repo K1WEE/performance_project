@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Monitor, Projector, Sliders, Smartphone, Waves } from 'lucide-react';
+import { ArrowUpRight, Monitor, Projector, Sliders, Smartphone, WandSparkles, Waves } from 'lucide-react';
 
 const CARDS = [
   {
@@ -38,6 +38,15 @@ const CARDS = [
     accent: 'border-[#333848] hover:border-violet-500/70',
     badgeClass: 'bg-violet-950/70 text-violet-300 border-violet-700/60',
   },
+  {
+    href: '/scene-builder',
+    title: 'Scene Builder + Ghost Arcade Link',
+    badge: 'Authoring • Wall overlays',
+    desc: 'สร้าง container สำหรับแต่ละ Cue แล้วลากกองไฟ ข้อความ รูปหรือวิดีโอไปวางบนฉาก พร้อมตั้ง OSC trigger ไป Ghost Arcade ได้ตามต้องการ',
+    icon: <WandSparkles className="w-6 h-6 text-orange-300" aria-hidden="true" />,
+    accent: 'border-[#333848] hover:border-orange-400/70',
+    badgeClass: 'bg-orange-950/70 text-orange-200 border-orange-700/60',
+  },
 ];
 
 export const HomeLauncher: React.FC = () => {
@@ -71,7 +80,7 @@ export const HomeLauncher: React.FC = () => {
             <a
               key={card.href}
               href={card.href}
-              target={card.href === '/operator' ? '_self' : '_blank'}
+              target={card.href === '/operator' || card.href === '/scene-builder' ? '_self' : '_blank'}
               rel="noreferrer"
               className={`group bg-[#22252f] border ${card.accent} rounded-xl p-5 transition-all hover:bg-[#282c38] hover:shadow-xl flex flex-col justify-between`}
             >

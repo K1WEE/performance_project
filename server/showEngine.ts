@@ -20,6 +20,8 @@ export interface ShowEngineCallbacks {
   onStateChange?: (state: ShowRuntimeState) => void;
   onVoteUpdate?: (vote: VoteRuntimeState | null) => void;
   onSfxTrigger?: (sfx: SfxName) => void;
+  /** Called only when a Cue is actually taken live (not when it is merely edited). */
+  onCueEnter?: (cue: SceneCue, index: number) => void;
 }
 
 export function clampStat(value: number): number {
@@ -214,6 +216,8 @@ export class ShowEngine {
     if (cue.audio.sfxOnEnter) {
       this.callbacks.onSfxTrigger?.(cue.audio.sfxOnEnter);
     }
+
+    this.callbacks.onCueEnter?.(structuredClone(cue), clamped);
 
     // If the cue is a vote cue, initialize an idle vote ready for Operator to press Start
     if (cue.voteConfig && cue.voteConfig.options.length > 0) {

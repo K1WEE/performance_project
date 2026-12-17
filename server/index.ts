@@ -20,6 +20,7 @@ import type {
   TransitionConfig,
 } from '../shared/types';
 import { ShowEngine } from './showEngine';
+import { sendGhostArcadeOsc } from './ghostOsc';
 import {
   deleteMediaAsset,
   getMediaDir,
@@ -94,6 +95,14 @@ const engine = new ShowEngine({
     },
     onSfxTrigger: (sfx) => {
       io.emit('audio:sfx', { sfx, timestamp: Date.now() });
+    },
+    onCueEnter: (cue, index) => {
+      if (!cue.ghostArcadeLink?.enabled) return;
+      void sendGhostArcadeOsc(cue.ghostArcadeLink).then((result) => {
+        const prefix = `[Ghost OSC] Cue ${index + 1} (${cue.title}):`;
+        if (result.sent) console.log(`${prefix} sent ${cue.ghostArcadeLink?.address}`);
+        else console.warn(`${prefix} not sent — ${result.reason ?? 'unknown reason'}`);
+      });
     },
   },
 });

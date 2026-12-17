@@ -136,6 +136,51 @@ export interface CueBoxStyles {
   statBars?: Partial<Record<StatKey, StatBarStyle>>;
 }
 
+/** A movable item authored in the Scene Builder. Coordinates are relative to its container (0..1). */
+export type SceneItemKind = 'fire' | 'image' | 'video' | 'text';
+
+export interface SceneItem {
+  id: string;
+  label: string;
+  kind: SceneItemKind;
+  /** Required for image/video items; ignored by the built-in fire item. */
+  src?: string;
+  /** Used by a text item. */
+  text?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotationDeg?: number;
+  opacity?: number;
+  visible?: boolean;
+}
+
+/** A freely positioned overlay group for a Cue's wall output. */
+export interface SceneContainer {
+  id: string;
+  label: string;
+  target: 'wall';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible?: boolean;
+  locked?: boolean;
+  items: SceneItem[];
+}
+
+/** Optional cue trigger sent to a local Ghost Arcade OSC listener. */
+export interface GhostArcadeCueLink {
+  enabled: boolean;
+  host: string;
+  port: number;
+  /** e.g. /ghost/vj/a/layer/1/clip/1 */
+  address: string;
+  /** Trigger values are normally 1.0 in Ghost Arcade's VJ OSC map. */
+  value: number;
+}
+
 export interface SceneCue {
   id: string;
   title: string;
@@ -154,6 +199,10 @@ export interface SceneCue {
   followConfig?: FollowCueSettings;
   /** Per-cue look of the wall boxes, stat bars (hide / frame images) */
   boxStyles?: CueBoxStyles;
+  /** Optional movable overlays rendered above the wall background. */
+  sceneContainers?: SceneContainer[];
+  /** Disabled by default; used only when Ghost Arcade OSC integration is configured. */
+  ghostArcadeLink?: GhostArcadeCueLink;
   statDeltaOnEnter?: Partial<GameStats>;
 }
 

@@ -20,6 +20,7 @@ import { getBoxStyle, getStatBarStyle, resolveBoxScale } from '@shared/boxStyles
 import { WallCanvasBg } from './WallCanvasBg';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
 import { HudBox, StatBar } from './HudBox';
+import { SceneLayersOverlay } from './SceneLayersOverlay';
 
 const STAT_META: Array<{
   key: StatKey;
@@ -134,6 +135,9 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
           </>
         )}
       </div>
+
+      {/* Scene Builder overlays: authored containers and their movable props. */}
+      <SceneLayersOverlay containers={cue.sceneContainers} />
 
       {/* FOLLOW MODE: objects that track performers (above HUD, below vote overlay) */}
       {followConfig && (

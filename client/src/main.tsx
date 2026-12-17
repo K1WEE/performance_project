@@ -6,6 +6,7 @@ import { OperatorPage } from './pages/OperatorPage';
 import { WallPage } from './pages/WallPage';
 import { FloorPage } from './pages/FloorPage';
 import { VotePage } from './pages/VotePage';
+import { SceneBuilderPage } from './pages/SceneBuilderPage';
 
 function AppRouter() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -13,6 +14,7 @@ function AppRouter() {
   if (path === '/wall') return <WallPage />;
   if (path === '/floor') return <FloorPage />;
   if (path === '/vote') return <VotePage />;
+  if (path === '/scene-builder') return <SceneBuilderPage />;
   return <HomeLauncher />;
 }
 
