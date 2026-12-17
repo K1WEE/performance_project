@@ -89,7 +89,7 @@
           {
             "id": "follow-1797343630297-nukew",
             "label": "ตัวละคร 1",
-            "src": "/media/1797408624936_minecraft_hearts_lost_2.png",
+            "src": "/media/%E0%B8%AB%E0%B8%B1%E0%B8%A7%E0%B9%83%E0%B8%881.png",
             "homeX": 0.16840980547076356,
             "homeY": 0.8378801465551481,
             "widthPercent": 22,
@@ -99,7 +99,7 @@
           {
             "id": "follow-1797346318741-o3r22",
             "label": "ตัวละคร 2",
-            "src": "/media/1797408631632_minecraft_hearts_lost_2.png",
+            "src": "/media/%E0%B8%AB%E0%B8%B1%E0%B8%A7%E0%B9%83%E0%B8%881.png",
             "homeX": 0.48157162479230525,
             "homeY": 0.840840515278445,
             "widthPercent": 22,
@@ -109,7 +109,7 @@
           {
             "id": "follow-1797346320346-mfrlm",
             "label": "ตัวละคร 3",
-            "src": "/media/1797408637494_minecraft_hearts_lost_1.png",
+            "src": "/media/%E0%B8%AB%E0%B8%B1%E0%B8%A7%E0%B9%83%E0%B8%882.png",
             "homeX": 0.8104197277324949,
             "homeY": 0.8550366772412714,
             "widthPercent": 22,
@@ -170,16 +170,20 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "qrBadge": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
@@ -195,7 +199,7 @@
       "mode": "vote",
       "wallMedia": {
         "type": "image",
-        "src": "/media/1797343299965_Screenshot_2026-12-15_210126.png",
+        "src": "/media/Black.png",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -224,7 +228,8 @@
             "statDelta": {
               "water": 0
             },
-            "imageSrc": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg"
+            "imageSrc": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg",
+            "frameSrc": "/media/result-card.png"
           },
           {
             "id": "opt-1797350712866-2",
@@ -234,7 +239,8 @@
             "statDelta": {
               "hunger": 0
             },
-            "imageSrc": "/media/river_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg"
+            "imageSrc": "/media/river_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg",
+            "frameSrc": "/media/result-card.png"
           }
         ]
       },
@@ -257,7 +263,8 @@
             "hidden": true
           },
           "vote": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": false
           }
         }
       }
@@ -270,7 +277,7 @@
       "mode": "story",
       "wallMedia": {
         "type": "video",
-        "src": "/media/1797353912856_bg1.mp4",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -299,7 +306,8 @@
             "frameSrc": "/media/result-card.png"
           },
           "qrBadge": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
@@ -314,8 +322,8 @@
       "timeLabel": "12:00",
       "mode": "vote",
       "wallMedia": {
-        "type": "image",
-        "src": "/media/1797349402946_IMG_1222_JPG.jpg",
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -344,16 +352,19 @@
             "statDelta": {
               "water": 0
             },
-            "imageSrc": "/media/1797351646940__3_.png"
+            "imageSrc": "/media/%E0%B8%8A%E0%B8%99%E0%B8%A7%E0%B8%81.png",
+            "frameSrc": "/media/result-card.png"
           },
           {
             "id": "opt-1797350984762-2",
-            "label": "ตัวเลือกที่ 2",
+            "label": "ขวดน้ำ",
             "sublabel": "",
             "color": "#ea580c",
             "statDelta": {
               "hunger": 0
-            }
+            },
+            "frameSrc": "/media/result-card.png",
+            "imageSrc": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp"
           }
         ]
       },
@@ -382,10 +393,10 @@
       "title": "จับปลา",
       "day": 1,
       "timeLabel": "12:00",
-      "mode": "vote",
+      "mode": "fishing",
       "wallMedia": {
-        "type": "builtin",
-        "src": "",
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -405,19 +416,22 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": false
           },
           "clock": {
             "frameSrc": "/media/result-card.png"
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "qrBadge": {
             "frameSrc": "/media/result-card.png"
           },
           "vote": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           }
         }
       },
@@ -498,8 +512,8 @@
       "timeLabel": "12:00",
       "mode": "vote",
       "wallMedia": {
-        "type": "builtin",
-        "src": "",
+        "type": "video",
+        "src": "/media/1797494488741____.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
