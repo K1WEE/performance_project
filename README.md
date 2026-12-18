@@ -77,3 +77,13 @@ npm run build
 3. เมื่อ Cue ถูกนำขึ้น Live ผ่าน Transition ระบบจะส่งค่า `1.0` ไปที่ address นั้น
 
 เพื่อความปลอดภัย ระบบยอมส่ง OSC ไปที่ `localhost` หรือ private LAN IPv4 เท่านั้น และล็อกไว้ที่พอร์ต Ghost Arcade มาตรฐาน `8000`.
+
+### Mapping Workspace, Scene Folders และ Shared Canvas
+
+ใน Scene Builder มี 3 โหมดที่เปลี่ยนได้จากปุ่ม **Compose / Map / Draw**:
+
+1. **Compose** — จัด Container และ props (กองไฟ, ข้อความ, รูป, วิดีโอ) ตามปกติ
+2. **Map** — เลือก Container แล้วกด **New 4-corner surface** เพื่อรวมเป็นภาพเดียว จากนั้นลากจุด `TL / TR / BR / BL` บนผืนฉากให้พอดีกับหน้า/ด้านของวัตถุจริง การปรับจะแสดงบน `/wall` และ Preview แบบทันที
+3. **Draw** — วาดเส้นหรือวางข้อความบน shared canvas ของ Cue โดยตรง ไม่สร้าง Container หรือ layer แยก
+
+กด **Save Folder** ทางซ้ายเพื่อตั้งชื่อและเก็บชุด Container + mapping ของ Cue นั้นไว้ใช้ซ้ำกับ Cue อื่นผ่าน **ใช้กับ Cue นี้**. ส่วน **Media library** มีปุ่ม `พับ / ย่อ / เต็ม`; กดไอคอนมุมขวาของสื่อเพื่อเปิดดูไฟล์เต็มในแท็บใหม่ หรือคลิก/ลากสื่อนั้นไปใส่ฉากได้.

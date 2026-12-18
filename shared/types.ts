@@ -170,6 +170,51 @@ export interface SceneContainer {
   items: SceneItem[];
 }
 
+/** One 4-corner projected surface. Its content is a composition of the selected containers. */
+export interface SceneMappingSurface {
+  id: string;
+  label: string;
+  /** Containers rendered together into this surface before perspective warping. */
+  containerIds: string[];
+  /** Top-left, top-right, bottom-right, bottom-left in normalized wall coordinates. */
+  corners: [Point, Point, Point, Point];
+  visible?: boolean;
+  locked?: boolean;
+}
+
+/** A freehand stroke on the shared annotation canvas; it is not a Scene Builder layer. */
+export interface SceneInkStroke {
+  id: string;
+  points: Point[];
+  color: string;
+  width: number;
+}
+
+/** A short text note written on the shared annotation canvas; it is not a container item. */
+export interface SceneInkNote {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  color: string;
+  size: number;
+}
+
+export interface SceneMapping {
+  surfaces: SceneMappingSurface[];
+  strokes: SceneInkStroke[];
+  notes: SceneInkNote[];
+}
+
+/** A reusable named Scene Builder folder, stored in this show file and reusable by other Cues. */
+export interface SceneFolder {
+  id: string;
+  name: string;
+  containers: SceneContainer[];
+  mapping: SceneMapping;
+  updatedAt: number;
+}
+
 /** Optional cue trigger sent to a local Ghost Arcade OSC listener. */
 export interface GhostArcadeCueLink {
   enabled: boolean;
@@ -201,6 +246,8 @@ export interface SceneCue {
   boxStyles?: CueBoxStyles;
   /** Optional movable overlays rendered above the wall background. */
   sceneContainers?: SceneContainer[];
+  /** Optional 4-corner surfaces and one shared drawing canvas for the Wall overlay. */
+  sceneMapping?: SceneMapping;
   /** Disabled by default; used only when Ghost Arcade OSC integration is configured. */
   ghostArcadeLink?: GhostArcadeCueLink;
   statDeltaOnEnter?: Partial<GameStats>;
@@ -211,6 +258,8 @@ export interface ShowScript {
   subtitle: string;
   initialStats: GameStats;
   cues: SceneCue[];
+  /** Reusable Scene Builder folders, local to this show file. */
+  sceneFolders?: SceneFolder[];
 }
 
 export type VoteStatus = 'idle' | 'active' | 'locked';

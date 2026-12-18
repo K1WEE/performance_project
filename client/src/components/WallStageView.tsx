@@ -137,7 +137,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
       </div>
 
       {/* Scene Builder overlays: authored containers and their movable props. */}
-      <SceneLayersOverlay containers={cue.sceneContainers} />
+      <SceneLayersOverlay containers={cue.sceneContainers} mapping={cue.sceneMapping} />
 
       {/* FOLLOW MODE: objects that track performers (above HUD, below vote overlay) */}
       {followConfig && (
