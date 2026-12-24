@@ -75,6 +75,10 @@ export interface WallStageViewProps {
   fishToast?: { count: number; id: number } | null;
   /** Ad break: clicking a falling object counts as a catch (Operator monitor) */
   adClickToCatch?: boolean;
+  /** Scene Builder: drawn in place of the cue's saved containers and surfaces */
+  sceneOverlay?: React.ReactNode;
+  /** Background and scene layers only, without HUD and game layers */
+  bare?: boolean;
 }
 
 /**
@@ -88,6 +92,8 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
   variant = 'program',
   fishToast = null,
   adClickToCatch = false,
+  sceneOverlay,
+  bare = false,
 }) => {
   const { stats, vote, showQrBadge, lastStatEvent } = state;
   const isLobby = cue.mode === 'lobby';
@@ -134,8 +140,8 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
     vote && vote.durationSec > 0 ? Math.max(0, Math.min(1, vote.remainingSec / vote.durationSec)) : 0;
   const ringDashOffset = ringCircumference * (1 - voteProgress);
 
-  return (
-    <div className="relative w-full h-full overflow-hidden text-slate-900 select-none">
+  const scene = (
+    <>
       {/* LAYER 1: Background — uploaded media is shown exactly as uploaded (no tint), on black */}
       <div className={`absolute inset-0 ${hasUploadedBg ? 'bg-black' : 'bg-[#e0f2fe]'}`}>
         {cue.wallMedia.type === 'video' && cue.wallMedia.src ? (
@@ -166,7 +172,14 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
       </div>
 
       {/* Scene Builder overlays: authored containers and their movable props. */}
-      <SceneLayersOverlay containers={cue.sceneContainers} mapping={cue.sceneMapping} />
+      {sceneOverlay ?? <SceneLayersOverlay containers={cue.sceneContainers} mapping={cue.sceneMapping} />}
+    </>
+  );
+  if (bare) return <div className="relative w-full h-full overflow-hidden select-none">{scene}</div>;
+
+  return (
+    <div className="relative w-full h-full overflow-hidden text-slate-900 select-none">
+      {scene}
 
       {/* FOLLOW MODE: objects that track performers (above HUD, below vote overlay) */}
       {followConfig && (

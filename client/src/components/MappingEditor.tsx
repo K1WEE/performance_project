@@ -11,6 +11,7 @@ import {
   Move,
   Plus,
   RefreshCw,
+  Rotate3d,
   Scissors,
   Square,
   Trash2,
@@ -32,7 +33,8 @@ import {
   type SurfaceHandle,
 } from '@shared/surfaceMapping';
 
-export type MapTool = 'corner' | 'mesh' | 'mask';
+/** 'group' = move, scale and turn several surfaces as one (see GroupTransform) */
+export type MapTool = 'corner' | 'mesh' | 'mask' | 'group';
 
 const CORNER_NAMES = ['TL', 'TR', 'BR', 'BL'];
 const toSvg = (points: Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
@@ -217,7 +219,8 @@ export const MappingHandles: React.FC<MappingHandlesProps> = (props) => {
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
       const current = latest.current;
       const surface = current.surfaces.find((candidate) => candidate.id === current.selectedId);
-      if (!surface || surface.locked || current.maskDrawing) return;
+      // With the group tool the arrow keys move the whole group (GroupHandles)
+      if (!surface || surface.locked || current.maskDrawing || current.tool === 'group') return;
       const direction = {
         ArrowLeft: { x: -1, y: 0 },
         ArrowRight: { x: 1, y: 0 },
@@ -423,6 +426,10 @@ export interface MappingInspectorProps {
   onReorder: (direction: 1 | -1) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** How many surfaces the group tool would move together */
+  groupCount: number;
+  /** Controls shown while the group tool is on */
+  groupPanel: React.ReactNode;
 }
 
 export const MappingInspector: React.FC<MappingInspectorProps> = ({
@@ -450,6 +457,8 @@ export const MappingInspector: React.FC<MappingInspectorProps> = ({
   onReorder,
   onDuplicate,
   onDelete,
+  groupCount,
+  groupPanel,
 }) => {
   // Topmost first, like the layer list of any graphics program
   const listed = useMemo(() => [...surfaces].reverse(), [surfaces]);
@@ -491,8 +500,8 @@ export const MappingInspector: React.FC<MappingInspectorProps> = ({
             <div key={surface.id} className={`rounded border flex items-center gap-1.5 pl-2 text-[10px] ${surface.id === selected?.id ? 'bg-[#283f76] border-[#4e7cf5] text-white' : 'border-[#363b49] bg-[#191c23] text-[#c7cddb]'}`}>
               <input
                 type="checkbox"
-                aria-label={`เลือก ${surface.label} เพื่อเก็บเป็น Group`}
-                title="ติ๊กเพื่อเก็บเป็น Group"
+                aria-label={`เลือก ${surface.label} เพื่อเก็บเป็น Group หรือหมุนพร้อมกัน`}
+                title="ติ๊กเพื่อเก็บเป็น Group หรือหมุนพร้อมกัน"
                 checked={checkedIds.includes(surface.id)}
                 onChange={(event) => onChecked(event.target.checked ? [...checkedIds, surface.id] : checkedIds.filter((id) => id !== surface.id))}
                 className="accent-[#4e7cf5]"
@@ -511,6 +520,19 @@ export const MappingInspector: React.FC<MappingInspectorProps> = ({
           ))}
         </div>
       )}
+
+      {(groupCount > 0 || tool === 'group') && (
+        <button
+          onClick={() => onTool(tool === 'group' ? 'corner' : 'group')}
+          aria-pressed={tool === 'group'}
+          title="ครอบกรอบเดียวรอบทุกชิ้น แล้วย้าย ย่อขยาย หมุน หรือหันมุมมองพร้อมกัน"
+          className={`w-full rounded py-2 text-[11px] font-bold flex items-center justify-center gap-1.5 border ${tool === 'group' ? 'bg-orange-500 border-orange-300 text-black' : 'bg-orange-950/50 border-orange-700/60 text-orange-100 hover:bg-orange-900/60'}`}
+        >
+          <Rotate3d className="w-3.5 h-3.5" />
+          {tool === 'group' ? 'เสร็จแล้ว • กลับไปปรับทีละชิ้น' : groupCount > 1 ? `หมุน / หันทั้งก้อน (${groupCount} ชิ้น)` : 'หมุน / หันภาพนี้'}
+        </button>
+      )}
+      {tool === 'group' && groupPanel}
 
       {selected && (
         <div className="space-y-3 bg-[#191c23] border border-[#363b49] rounded p-3">

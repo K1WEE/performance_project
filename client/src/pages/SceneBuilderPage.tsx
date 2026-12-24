@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Box,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   Plus,
   Projector,
   Redo2,
+  Rotate3d,
   Trash2,
   Type,
   Undo2,
@@ -28,6 +30,7 @@ import type {
   GhostArcadeCueLink,
   MediaAsset,
   SceneContainer,
+  SceneCue,
   SceneFolder,
   SceneInkStroke,
   SceneItem,
@@ -40,6 +43,7 @@ import type {
 import { IDENTITY_CORNERS, computeHomography, isPointInPolygon, projectPoint } from '@shared/homography';
 import {
   containerCorners,
+  containerToSurface,
   cornersForAspect,
   createMesh,
   extractGroup,
@@ -54,6 +58,8 @@ import {
 } from '@shared/surfaceMapping';
 import { MappingHandles, MappingInspector, type MapTool } from '../components/MappingEditor';
 import { SceneGroupShelf } from '../components/SceneGroupShelf';
+import { GroupHandles, GroupPosePanel, useGroupPose } from '../components/GroupTransform';
+import { ScaledWallMonitor } from '../components/StageMonitorPreview';
 import { SceneLayersOverlay, SurfaceSpace } from '../components/SceneLayersOverlay';
 import { useShowSocket } from '../lib/socket';
 
@@ -88,6 +94,8 @@ type MediaDisplay = 'hidden' | 'compact' | 'full';
 type SceneDraft = { containers: SceneContainer[]; mapping: SceneMapping };
 type SaveStatus = 'saved' | 'saving' | 'error';
 type DrawTool = 'pen' | 'note';
+/** What is shown behind the mapping: the scene as on the wall, only its background, or an empty canvas */
+type Backdrop = 'full' | 'background' | 'none';
 
 const OSC_DEFAULT: GhostArcadeCueLink = {
   enabled: false,
@@ -188,6 +196,9 @@ export const SceneBuilderPage: React.FC = () => {
   const [checkedSurfaceIds, setCheckedSurfaceIds] = useState<string[]>([]);
   const [align, setAlign] = useState(false);
   const [testPattern, setTestPattern] = useState(false);
+  const [backdrop, setBackdrop] = useState<Backdrop>('full');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const openedLiveCueRef = useRef(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
   const [notice, setNotice] = useState('');
   /** Proportions of the files used by props, to put corner handles on the picture itself */
@@ -422,6 +433,18 @@ export const SceneBuilderPage: React.FC = () => {
     };
     void loadMedia();
   }, []);
+
+  // Open on the scene that is on stage right now
+  useEffect(() => {
+    if (!state || openedLiveCueRef.current) return;
+    openedLiveCueRef.current = true;
+    setCueIndex(state.currentCueIndex);
+  }, [state]);
+
+  useEffect(() => {
+    const url = state?.network.activeVoteUrl;
+    if (url) void QRCode.toDataURL(url, { width: 280, margin: 1 }).then(setQrDataUrl);
+  }, [state?.network.activeVoteUrl]);
 
   useEffect(() => {
     if (!state) return;
@@ -809,12 +832,12 @@ export const SceneBuilderPage: React.FC = () => {
     } else {
       if (outer) return outer.locked ? null : outer;
       const isEmpty = container.items.length === 0;
-      surface = { ...base, label: container.label, containerIds: isEmpty ? [] : [containerId], corners: containerCorners(container) };
-      // The container now fills its surface; items are placed relative to it, so nothing moves.
+      const lifted = containerToSurface(container, base.id);
+      surface = isEmpty ? { ...lifted.surface, containerIds: [] } : lifted.surface;
       nextContainers = isEmpty
         ? containersRef.current.filter((candidate) => candidate.id !== containerId)
         : containersRef.current.map((candidate) =>
-            candidate.id === containerId ? { ...candidate, x: 0.5, y: 0.5, width: 1, height: 1 } : candidate
+            candidate.id === containerId ? lifted.container : candidate
           );
     }
     replaceDraft(nextContainers);
@@ -893,6 +916,55 @@ export const SceneBuilderPage: React.FC = () => {
     commitMapping({ ...mappingRef.current, surfaces: [...mappingRef.current.surfaces, copy] });
   };
 
+  /** Containers of a group that are not on a surface: these cannot be turned with it yet. */
+  const looseContainers = (instanceId: string | undefined) =>
+    instanceId
+      ? containers.filter(
+          (container) =>
+            container.group?.instanceId === instanceId &&
+            !container.locked &&
+            container.items.length > 0 &&
+            !mapping.surfaces.some((surface) => surface.containerIds.includes(container.id))
+        )
+      : [];
+
+  /** Puts every loose container of a group on a surface and opens the group tool on the whole group. */
+  const turnGroup = (instanceId: string) => {
+    const lifted = looseContainers(instanceId).map((container) => containerToSurface(container, makeId('surface')));
+    const target = lifted[0]?.surface ?? mappingRef.current.surfaces.find((surface) => surface.group?.instanceId === instanceId);
+    if (!target) return;
+    if (lifted.length > 0) {
+      const moved = new globalThis.Map(lifted.map(({ container }) => [container.id, container]));
+      replaceDraft(containersRef.current.map((container) => moved.get(container.id) ?? container));
+      // First = lowest: containers were drawn below the surfaces before
+      commitMapping({ ...mappingRef.current, surfaces: [...lifted.map(({ surface }) => surface), ...mappingRef.current.surfaces] });
+    }
+    setBuilderMode('map');
+    setCheckedSurfaceIds([]);
+    setMoveGroup(true);
+    selectSurface(target.id);
+    chooseMapTool('group');
+  };
+
+  // The group tool works on the ticked surfaces, else on the group of the selected one, else on it alone.
+  const poseInstanceId = checkedIds.length < 2 && moveGroup ? selectedSurface?.group?.instanceId : undefined;
+  const poseIds =
+    checkedIds.length >= 2
+      ? checkedIds
+      : poseInstanceId
+      ? mapping.surfaces.filter((surface) => surface.group?.instanceId === poseInstanceId).map((surface) => surface.id)
+      : selectedSurface
+      ? [selectedSurface.id]
+      : [];
+  const poseLooseCount = looseContainers(poseInstanceId).length;
+  const poseLockedCount = mapping.surfaces.filter((surface) => surface.locked && poseIds.includes(surface.id)).length;
+  const groupPose = useGroupPose({
+    memberIds: poseIds,
+    getSurfaces: () => mappingRef.current.surfaces,
+    onDraft: (surfaces) => replaceMappingDraft({ ...mappingRef.current, surfaces }),
+    onCommit: commitDraft,
+  });
+
   const updateSurface = (surfaceId: string, patch: Partial<SceneMappingSurface>, persist = true) => {
     const next = {
       ...mappingRef.current,
@@ -959,7 +1031,8 @@ export const SceneBuilderPage: React.FC = () => {
     if (firstSurface) {
       setBuilderMode('map');
       selectSurface(firstSurface.id);
-      setMapTool('corner');
+      setCheckedSurfaceIds([]);
+      setMapTool(copy.mapping.surfaces.length > 1 ? 'group' : 'corner');
     }
     setSelectedContainerId(copy.containers[0]?.id ?? base.containers[0]?.id ?? null);
     setSelectedItemId(null);
@@ -1053,6 +1126,7 @@ export const SceneBuilderPage: React.FC = () => {
     return <div className="obs-theme h-screen grid place-items-center text-[#98a0b3] font-display">Connecting Scene Builder…</div>;
   }
 
+  const sceneLayers = <SceneLayersOverlay containers={containers} mapping={mapping} testPattern={testPattern} showEmptyFrames />;
   const ghostLink = { ...OSC_DEFAULT, ...activeCue.ghostArcadeLink, port: 8000 };
 
   return (
@@ -1083,9 +1157,7 @@ export const SceneBuilderPage: React.FC = () => {
         <aside className="bg-[#20232d] p-3 space-y-4 overflow-y-auto">
           <section>
             <div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3] mb-2">Cue / Scene</div>
-            <select value={cueIndex} onChange={(event) => setCueIndex(Number(event.target.value))} className="obs-input w-full rounded px-2 py-2 text-xs">
-              {state.script.cues.map((cue, index) => <option key={cue.id} value={index}>#{String(index + 1).padStart(2, '0')} — {cue.title}</option>)}
-            </select>
+            <CueList cues={state.script.cues} selectedIndex={cueIndex} liveIndex={state.currentCueIndex} onSelect={setCueIndex} />
           </section>
 
           <SceneGroupShelf
@@ -1160,6 +1232,15 @@ export const SceneBuilderPage: React.FC = () => {
               <Projector className="w-3.5 h-3.5" /> {align ? 'กำลัง Align • กดเพื่อปิด' : 'Align บนจอจริง'}
             </button>
             <button onClick={() => setTestPattern(!testPattern)} aria-pressed={testPattern} title="แสดงตารางเทสต์แทนภาพจริงระหว่าง Align" className={`rounded px-2 py-1.5 text-[10px] flex items-center gap-1 border ${testPattern ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white' : 'obs-btn'}`}><Grid3x3 className="w-3.5 h-3.5" /> ตารางเทสต์</button>
+            <div role="group" aria-label="พื้นหลังของผืนฉาก" className="flex items-center gap-1 bg-[#1a1d24] border border-[#363b49] rounded p-0.5">
+              {([
+                ['full', 'ฉากจริง', 'เห็นเหมือนจอกำแพง: พื้นหลัง กล่องสถานะ เวลา QR'],
+                ['background', 'แค่พื้นหลัง', 'ซ่อนกล่องสถานะและเกมที่บังภาพ mapping'],
+                ['none', 'ว่าง', 'พื้นเปล่า ไม่แสดงฉาก'],
+              ] as Array<[Backdrop, string, string]>).map(([id, label, hint]) => (
+                <button key={id} onClick={() => setBackdrop(id)} aria-pressed={backdrop === id} title={hint} className={`px-2 py-1 rounded text-[10px] font-semibold ${backdrop === id ? 'bg-[#2f5cd4] text-white' : 'text-[#98a0b3] hover:text-white'}`}>{label}</button>
+              ))}
+            </div>
             <div className="flex items-center gap-1 bg-[#1a1d24] border border-[#363b49] rounded p-0.5">
               {([
                 ['compose', Box, 'Compose'],
@@ -1185,7 +1266,8 @@ export const SceneBuilderPage: React.FC = () => {
           )}
           <div className="mb-3 text-[10px] text-[#98a0b3] min-h-4">
             {builderMode === 'compose' && 'Compose: ลากตัวกรอบ = ย้าย • ลากจุดกลมที่มุม = ดึงเฉพาะมุมนั้น (ฟ้า = กรอบ, ส้ม = รูปที่เลือก)'}
-            {builderMode === 'map' && 'Map: ลากไฟล์มาวาง แล้วดึงมุมให้ตรงวัตถุจริง — จอกำแพงขยับตามทันที'}
+            {builderMode === 'map' && mapTool === 'group' && 'ทั้งก้อน: ลากในกรอบ = ย้าย • ปุ่มส้ม = หมุนเอียง • ปุ่มม่วง = หันซ้าย/ขวา ก้ม/เงย • มุม = ย่อขยาย'}
+            {builderMode === 'map' && mapTool !== 'group' && 'Map: ลากไฟล์มาวาง แล้วดึงมุมให้ตรงวัตถุจริง — จอกำแพงขยับตามทันที'}
             {builderMode === 'draw' && `Draw: ${drawTool === 'pen' ? 'วาดลงบนผืนฉากเดียวกัน (ไม่สร้าง layer)' : 'คลิกผืนฉากเพื่อวางข้อความ'}`}
           </div>
           <div
@@ -1213,8 +1295,12 @@ export const SceneBuilderPage: React.FC = () => {
             onPointerDown={handleCanvasPointerDown}
           >
             <div className="absolute inset-0 overflow-hidden">
-            <div aria-hidden="true" className={`absolute inset-0 ${builderMode === 'map' ? 'opacity-20' : 'opacity-35'}`} style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px)', backgroundSize: '8.333% 11.111%' }} />
-            <SceneLayersOverlay containers={containers} mapping={mapping} testPattern={testPattern} showEmptyFrames />
+            {backdrop === 'none' && <div aria-hidden="true" className={`absolute inset-0 ${builderMode === 'map' ? 'opacity-20' : 'opacity-35'}`} style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px)', backgroundSize: '8.333% 11.111%' }} />}
+            {backdrop === 'none' ? sceneLayers : (
+              <div className="absolute inset-0 pointer-events-none isolate">
+                <ScaledWallMonitor cue={activeCue} state={state} variant="preview" qrDataUrl={qrDataUrl} sceneOverlay={sceneLayers} bare={backdrop === 'background'} />
+              </div>
+            )}
             </div>
             {builderMode === 'compose' && containers.filter((container) => container.visible !== false).map((container) => {
               const surface = mapping.surfaces.find((candidate) => candidate.containerIds.includes(container.id));
@@ -1273,6 +1359,7 @@ export const SceneBuilderPage: React.FC = () => {
                 onCommit={commitDraft}
               />
             )}
+            {builderMode === 'map' && mapTool === 'group' && groupPose && <GroupHandles control={groupPose} toPoint={toWallPoint} />}
             <div className="absolute left-2 bottom-2 pointer-events-none text-[9px] font-mono text-white/85 bg-black/55 rounded px-1.5 py-1">WALL • 16:9 • {builderMode.toUpperCase()} • live output preview</div>
           </div>
         </section>
@@ -1306,6 +1393,20 @@ export const SceneBuilderPage: React.FC = () => {
                 onReorder={(direction) => selectedSurface && reorderSurface(selectedSurface.id, direction)}
                 onDuplicate={() => selectedSurface && duplicateSurface(selectedSurface)}
                 onDelete={() => selectedSurface && removeSurface(selectedSurface.id)}
+                groupCount={poseIds.length}
+                groupPanel={
+                  <GroupPosePanel
+                    control={groupPose}
+                    lockedCount={poseLockedCount}
+                    looseCount={poseLooseCount}
+                    onIncludeLoose={() => poseInstanceId && turnGroup(poseInstanceId)}
+                    onSelectAll={
+                      poseIds.length < mapping.surfaces.length
+                        ? () => setCheckedSurfaceIds(mapping.surfaces.map((surface) => surface.id))
+                        : undefined
+                    }
+                  />
+                }
               />
             ) : builderMode === 'draw' ? (
               <DrawInspector
@@ -1324,7 +1425,7 @@ export const SceneBuilderPage: React.FC = () => {
             ) : selectedItem && selectedContainer ? (
               <ItemInspector item={selectedItem} onWarp={() => warpNow(selectedContainer.id, selectedItem.id)} onChange={(patch) => updateItem(selectedContainer.id, selectedItem.id, patch)} onDelete={() => { const next = containersRef.current.map((container) => container.id === selectedContainer.id ? { ...container, items: container.items.filter((item) => item.id !== selectedItem.id) } : container); setSelectedItemId(null); commitContainers(next); }} />
             ) : selectedContainer ? (
-              <ContainerInspector container={selectedContainer} onWarp={() => warpNow(selectedContainer.id)} onChange={(patch) => updateContainer(selectedContainer.id, patch)} onDelete={() => { const next = containersRef.current.filter((container) => container.id !== selectedContainer.id); setSelectedContainerId(next[0]?.id ?? null); commitContainers(next); }} />
+              <ContainerInspector container={selectedContainer} onTurnGroup={selectedContainer.group && (() => turnGroup(selectedContainer.group!.instanceId))} onWarp={() => warpNow(selectedContainer.id)} onChange={(patch) => updateContainer(selectedContainer.id, patch)} onDelete={() => { const next = containersRef.current.filter((container) => container.id !== selectedContainer.id); setSelectedContainerId(next[0]?.id ?? null); commitContainers(next); }} />
             ) : <div className="text-[11px] text-[#98a0b3] border border-dashed border-[#3d4353] rounded p-3">เลือก container หรือ prop เพื่อปรับแต่ง</div>}
           </section>
 
@@ -1339,6 +1440,37 @@ export const SceneBuilderPage: React.FC = () => {
           </section>
         </aside>
       </main>
+    </div>
+  );
+};
+
+/** Every scene of the show; clicking one opens it on the canvas. */
+const CueList: React.FC<{ cues: SceneCue[]; selectedIndex: number; liveIndex: number; onSelect: (index: number) => void }> = ({ cues, selectedIndex, liveIndex, onSelect }) => {
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Newer browsers return a promise here, which React would take for a cleanup function
+    void selectedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
+  return (
+    <div className="max-h-60 overflow-y-auto space-y-1 pr-0.5">
+      {cues.map((cue, index) => {
+        const surfaces = cue.sceneMapping?.surfaces.length ?? 0;
+        const selected = index === selectedIndex;
+        return (
+          <button
+            key={cue.id}
+            ref={selected ? selectedRef : undefined}
+            onClick={() => onSelect(index)}
+            aria-current={selected}
+            className={`w-full text-left rounded border px-2 py-1.5 flex items-center gap-2 text-[10.5px] ${selected ? 'bg-[#283f76] border-[#4e7cf5] text-white' : 'border-[#363b49] bg-[#191c23] text-[#c7cddb] hover:border-[#5b6480]'}`}
+          >
+            <span className="font-mono text-[#98a0b3]">{String(index + 1).padStart(2, '0')}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{cue.title}</span>
+            {surfaces > 0 && <span title={`${surfaces} Surface`} className="flex items-center gap-0.5 font-mono text-[9px] text-sky-300"><Map className="w-2.5 h-2.5" />{surfaces}</span>}
+            {index === liveIndex && <span className="rounded bg-red-600 px-1 text-[8.5px] font-bold text-white">LIVE</span>}
+          </button>
+        );
+      })}
     </div>
   );
 };
@@ -1412,8 +1544,9 @@ const RangeRow: React.FC<{ label: string; value: number; min?: number; max?: num
   <label className="block text-[10px] text-[#98a0b3]">{label}<span className="float-right font-mono text-sky-300">{value.toFixed(step < 1 ? 2 : 0)}</span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full mt-1 accent-[#4e7cf5]" /></label>
 );
 
-const ContainerInspector: React.FC<{ container: SceneContainer; onChange: (patch: Partial<SceneContainer>) => void; onWarp: () => void; onDelete: () => void }> = ({ container, onChange, onWarp, onDelete }) => (
+const ContainerInspector: React.FC<{ container: SceneContainer; onChange: (patch: Partial<SceneContainer>) => void; onWarp: () => void; onTurnGroup?: () => void; onDelete: () => void }> = ({ container, onChange, onWarp, onTurnGroup, onDelete }) => (
   <div className="space-y-3 bg-[#191c23] border border-[#363b49] rounded p-3">
+    {onTurnGroup && <button onClick={onTurnGroup} className="w-full rounded py-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 border bg-orange-950/50 border-orange-700/60 text-orange-100"><Rotate3d className="w-3.5 h-3.5" /> หมุน / หันทั้ง Group</button>}
     <button onClick={onWarp} disabled={container.locked} className="obs-btn-primary w-full rounded py-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"><Grid3x3 className="w-3.5 h-3.5" /> ปรับมุม / Mask</button>
     <label className="block text-[10px] text-[#98a0b3]">Name<input value={container.label} onChange={(event) => onChange({ label: event.target.value })} className="obs-input mt-1 w-full rounded px-2 py-1.5 text-[11px]" /></label>
     <RangeRow label="X position" value={container.x} onChange={(x) => onChange({ x })} />

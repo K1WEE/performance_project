@@ -350,3 +350,114 @@ export function instantiateGroup(folder: SceneFolder, makeId: (prefix: string) =
     },
   };
 }
+
+/** Placement of a whole group, relative to where it was when the adjustment started. Angles in degrees. */
+export interface GroupPose {
+  /** Shift on the wall, 0..1 */
+  x: number;
+  y: number;
+  scale: number;
+  /** Turn in the picture plane, clockwise */
+  roll: number;
+  /** Turn to face right (+) or left (-): that side moves away */
+  yaw: number;
+  /** Turn to face up (+) or down (-) */
+  pitch: number;
+}
+
+export const REST_POSE: GroupPose = { x: 0, y: 0, scale: 1, roll: 0, yaw: 0, pitch: 0 };
+/** Beyond this a group is seen almost edge-on and can no longer be used */
+export const MAX_TURN = 75;
+export const MIN_GROUP_SCALE = 0.1;
+export const MAX_GROUP_SCALE = 5;
+/** Viewing distance in group radii: smaller = stronger perspective. Must stay above 1. */
+const VIEW_DISTANCE = 2.5;
+
+/** The upright box around everything in a group. */
+export function groupBox(surfaces: Array<Pick<SceneMappingSurface, 'corners'>>): Corners {
+  const points = surfaces.flatMap((surface) => surface.corners);
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+}
+
+/** Keeps a pose usable: the middle of the group stays on the wall, so it can always be grabbed again. */
+export function limitPose(box: Corners, pose: GroupPose): GroupPose {
+  const cx = (box[0].x + box[2].x) / 2;
+  const cy = (box[0].y + box[2].y) / 2;
+  return {
+    x: clamp(pose.x, Math.min(0, -cx), Math.max(0, 1 - cx)),
+    y: clamp(pose.y, Math.min(0, -cy), Math.max(0, 1 - cy)),
+    scale: clamp(pose.scale, MIN_GROUP_SCALE, MAX_GROUP_SCALE),
+    roll: pose.roll - 360 * Math.round(pose.roll / 360),
+    yaw: clamp(pose.yaw, -MAX_TURN, MAX_TURN),
+    pitch: clamp(pose.pitch, -MAX_TURN, MAX_TURN),
+  };
+}
+
+/**
+ * Where every wall point goes when the group is posed as one flat board: scaled, rolled, turned in 3D
+ * around its middle, seen in perspective, then shifted. This is itself a projective map, so applying it
+ * to the corners of a surface moves the picture inside (and its mesh) exactly along.
+ */
+export function poseTransform(box: Corners, pose: GroupPose): (p: Point) => Point {
+  const cx = (box[0].x + box[2].x) / 2;
+  const cy = (box[0].y + box[2].y) / 2;
+  const rad = Math.PI / 180;
+  const [cr, sr] = [Math.cos(pose.roll * rad), Math.sin(pose.roll * rad)];
+  const [cYaw, sYaw] = [Math.cos(pose.yaw * rad), Math.sin(pose.yaw * rad)];
+  const [cPitch, sPitch] = [Math.cos(pose.pitch * rad), Math.sin(pose.pitch * rad)];
+  // 16:9 units, so turning does not skew the picture
+  const radius = Math.hypot((box[2].x - box[0].x) * 16, (box[2].y - box[0].y) * 9) / 2;
+  const distance = Math.max(1e-6, radius * VIEW_DISTANCE);
+  return (p) => {
+    const px = (p.x - cx) * 16;
+    const py = (p.y - cy) * 9;
+    const a = px * cr - py * sr;
+    const b = px * sr + py * cr;
+    const depthYaw = a * sYaw;
+    const away = depthYaw * cPitch - b * sPitch;
+    const zoom = (pose.scale * distance) / (distance + away);
+    return {
+      x: cx + pose.x + (a * cYaw * zoom) / 16,
+      y: cy + pose.y + ((b * cPitch + depthYaw * sPitch) * zoom) / 9,
+    };
+  };
+}
+
+/** The parts of a surface that change when its group is posed. */
+export function poseSurface(
+  surface: SceneMappingSurface,
+  place: (p: Point) => Point,
+  scale = 1
+): Pick<SceneMappingSurface, 'corners' | 'mask'> {
+  return {
+    corners: surface.corners.map(place) as Corners,
+    mask: surface.mask && {
+      ...surface.mask,
+      points: surface.mask.points.map(place),
+      feather: surface.mask.feather * scale,
+    },
+  };
+}
+
+/** Puts a container on a surface of its own at exactly the same place. */
+export function containerToSurface(
+  container: SceneContainer,
+  id: string
+): { surface: SceneMappingSurface; container: SceneContainer } {
+  return {
+    surface: {
+      id,
+      label: container.label,
+      containerIds: [container.id],
+      corners: containerCorners(container),
+      visible: true,
+      locked: false,
+      group: container.group,
+    },
+    // It now fills its surface; items are placed relative to it, so nothing moves.
+    container: { ...container, x: 0.5, y: 0.5, width: 1, height: 1 },
+  };
+}

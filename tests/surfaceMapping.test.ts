@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneFolder, SceneMappingSurface } from '../shared/types';
 import {
+  REST_POSE,
   containerCorners,
+  containerToSurface,
   cornersForAspect,
   createMesh,
   extractGroup,
+  groupBox,
   instantiateGroup,
   isConvexQuad,
   itemCorners,
+  limitPose,
   meshHandlePoints,
   meshOffsetAt,
   moveSurfaceHandle,
+  poseSurface,
+  poseTransform,
   surfaceProjector,
   tessellateSurface,
 } from '../shared/surfaceMapping';
@@ -150,5 +156,68 @@ describe('scene groups', () => {
     a.mapping.surfaces[0].corners[0].x = 0.99;
     expect(b.mapping.surfaces[0].corners[0].x).toBe(0.2);
     expect(folder.mapping.surfaces[0].corners[0].x).toBe(0.2);
+  });
+});
+
+describe('posing a whole group', () => {
+  const rect = (id: string, x: number, y: number, w: number, h: number): SceneMappingSurface =>
+    surface({ id, corners: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }] });
+  const group = [rect('a', 0.3, 0.3, 0.1, 0.2), rect('b', 0.5, 0.35, 0.2, 0.3)];
+  const box = groupBox(group);
+  const length = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * 16, (a.y - b.y) * 9);
+
+  it('leaves everything in place at rest', () => {
+    const place = poseTransform(box, REST_POSE);
+    group.forEach((s) => poseSurface(s, place).corners.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(s.corners[i].x, 10);
+      expect(p.y).toBeCloseTo(s.corners[i].y, 10);
+    }));
+  });
+
+  it('rolls around the middle of the group without distorting it', () => {
+    const place = poseTransform(box, { ...REST_POSE, roll: 90 });
+    const all = group.flatMap((s) => s.corners);
+    const turned = all.map(place);
+    for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) expect(length(turned[i], turned[j])).toBeCloseTo(length(all[i], all[j]), 8);
+    // Clockwise: what was on the left is now on top
+    expect(turned[0].y).toBeLessThan(turned[5].y);
+    expect(place({ x: 0.5, y: 0.475 })).toEqual({ x: 0.5, y: 0.475 });
+  });
+
+  it('makes the side that turns away smaller: right for yaw, top for pitch', () => {
+    const [tl, tr, br, bl] = box.map(poseTransform(box, { ...REST_POSE, yaw: 45 }));
+    expect(length(tr, br)).toBeLessThan(length(tl, bl));
+    const [tl2, tr2, br2, bl2] = box.map(poseTransform(box, { ...REST_POSE, pitch: 45 }));
+    expect(length(tl2, tr2)).toBeLessThan(length(bl2, br2));
+  });
+
+  it('carries the picture and its mesh along exactly, and keeps every quad valid at the extremes', () => {
+    const mesh = createMesh(3, 3);
+    mesh.offsets[5] = { x: 0.08, y: -0.05 };
+    const bent = { ...group[1], mesh };
+    for (const roll of [0, 40, 180]) for (const yaw of [-75, 0, 75]) for (const pitch of [-75, 20, 75]) {
+      const place = poseTransform(box, { x: 0.05, y: -0.02, scale: 1.4, roll, yaw, pitch });
+      const posed = { ...bent, ...poseSurface(bent, place) };
+      expect(isConvexQuad(posed.corners)).toBe(true);
+      const at = surfaceProjector(posed)(0.4, 0.3);
+      const expected = place(surfaceProjector(bent)(0.4, 0.3));
+      expect(at.x).toBeCloseTo(expected.x, 6);
+      expect(at.y).toBeCloseTo(expected.y, 6);
+    }
+  });
+
+  it('keeps the middle of the group on the wall', () => {
+    const pose = limitPose(box, { x: 9, y: -9, scale: 99, roll: 370, yaw: 200, pitch: -200 });
+    expect(pose.x).toBeCloseTo(0.5, 10);
+    expect(pose.y).toBeCloseTo(-0.475, 10);
+    expect([pose.scale, pose.roll, pose.yaw, pose.pitch]).toEqual([5, 10, 75, -75]);
+  });
+
+  it('lifts a container onto a surface at the same place', () => {
+    const container = { id: 'c', label: 'C', target: 'wall' as const, x: 0.4, y: 0.6, width: 0.2, height: 0.3, items: [] };
+    const lifted = containerToSurface(container, 's');
+    expect(lifted.surface.corners).toEqual(containerCorners(container));
+    expect(lifted.surface.containerIds).toEqual(['c']);
+    expect(containerCorners(lifted.container)).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
   });
 });

@@ -46,12 +46,14 @@ const VIRTUAL_H = 720;
  * Renders the exact WallStageView at 1280×720 and scales it smoothly to fit the monitor container,
  * guaranteeing 1:1 visual parity with the live /wall projector output.
  */
-const ScaledWallMonitor: React.FC<{
+export const ScaledWallMonitor: React.FC<{
   cue: SceneCue;
   state: ShowRuntimeState;
   variant: 'preview' | 'program';
   qrDataUrl: string;
-}> = ({ cue, state, variant, qrDataUrl }) => {
+  sceneOverlay?: React.ReactNode;
+  bare?: boolean;
+}> = ({ cue, state, variant, qrDataUrl, sceneOverlay, bare }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.35);
   // Live ad break: the Operator can click a falling object to count it as caught
@@ -100,6 +102,8 @@ const ScaledWallMonitor: React.FC<{
             qrDataUrl={qrDataUrl}
             variant={variant}
             adClickToCatch={adClickable}
+            sceneOverlay={sceneOverlay}
+            bare={bare}
           />
         </div>
       </div>
