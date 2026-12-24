@@ -12,6 +12,8 @@ import type {
 import { FollowObjectsLayer } from './FollowObjectsLayer';
 import { CampfireLayer } from './CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdBreakLayer } from './AdBreakLayer';
 import { FloorRiverCanvas } from './FloorRiverCanvas';
 import { WallStageView } from './WallStageView';
 
@@ -49,6 +51,8 @@ const ScaledWallMonitor: React.FC<{
 }> = ({ cue, state, variant, qrDataUrl }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.35);
+  // Live ad break: the Operator can click a falling object to count it as caught
+  const adClickable = variant === 'program' && cue.mode === 'adbreak';
 
   useEffect(() => {
     const el = hostRef.current;
@@ -85,13 +89,14 @@ const ScaledWallMonitor: React.FC<{
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
           }}
-          className="pointer-events-none"
+          className={adClickable ? '' : 'pointer-events-none'}
         >
           <WallStageView
             cue={cue}
             state={state}
             qrDataUrl={qrDataUrl}
             variant={variant}
+            adClickToCatch={adClickable}
           />
         </div>
       </div>
@@ -124,6 +129,7 @@ const FloorMiniPreview: React.FC<{
   const followConfig =
     cue.mode === 'follow' && cue.followConfig?.display === 'floor' ? cue.followConfig : null;
   const campfireConfig = cue.mode === 'campfire' ? normalizeCampfireConfig(cue.campfireConfig) : null;
+  const adBreakConfig = cue.mode === 'adbreak' ? normalizeAdBreakConfig(cue.adBreakConfig) : null;
 
   const emitPoint = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onManualFloorPointer) return;
@@ -172,6 +178,15 @@ const FloorMiniPreview: React.FC<{
           config={campfireConfig}
           runtime={variant === 'program' && state.campfire?.cueId === cue.id ? state.campfire : null}
           className="z-10"
+        />
+      )}
+
+      {adBreakConfig?.display === 'floor' && (
+        <AdBreakLayer
+          config={adBreakConfig}
+          runtime={variant === 'program' && state.adBreak?.cueId === cue.id ? state.adBreak : null}
+          clickToCatch={variant === 'program'}
+          className="z-[15]"
         />
       )}
 

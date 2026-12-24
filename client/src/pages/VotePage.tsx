@@ -15,6 +15,8 @@ import {
   Waves,
 } from 'lucide-react';
 import { useShowSocket } from '../lib/socket';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdTapPad } from '../components/AdTapPad';
 
 const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
@@ -73,6 +75,17 @@ export const VotePage: React.FC = () => {
         <h1 className="font-display text-xl font-bold">กำลังเชื่อมต่อกับเวที...</h1>
         <p className="text-sm text-slate-600 mt-1">Survive The Mekong — 3 Days Challenge</p>
       </div>
+    );
+  }
+
+  // Ad break: the whole phone turns into a black tap pad (the room is dark)
+  if (state.currentCue.mode === 'adbreak') {
+    return (
+      <AdTapPad
+        socket={socket}
+        config={normalizeAdBreakConfig(state.currentCue.adBreakConfig)}
+        runtime={state.adBreak?.cueId === state.currentCue.id ? state.adBreak : null}
+      />
     );
   }
 

@@ -99,11 +99,24 @@ const engine = new ShowEngine({
     onCampfireUpdate: (campfire) => {
       io.emit('campfire:update', campfire);
     },
+    // Falling objects only matter to the screens that draw them (not to every phone)
+    onAdDrops: (runId, drops) => {
+      io.to(SCREEN_ROOMS).emit('ad:drops', { runId, drops });
+    },
+    onAdCaught: (runId, dropId) => {
+      io.to(SCREEN_ROOMS).emit('ad:caught', { runId, dropId });
+    },
+    onAdUpdate: (adBreak) => {
+      io.emit('ad:update', adBreak);
+    },
   },
 });
 
 // Track connected client roles
 type ClientRole = 'operator' | 'wall' | 'floor' | 'voter' | 'unknown';
+const ROLE_ROOMS: ClientRole[] = ['operator', 'wall', 'floor', 'voter'];
+/** Socket.IO rooms of the clients that draw the stage */
+const SCREEN_ROOMS = ['operator', 'wall', 'floor'];
 const socketRoles = new Map<string, ClientRole>();
 
 function broadcastClientCounts(): void {
@@ -234,6 +247,8 @@ io.on('connection', (socket) => {
   socket.on('client:register', (payload: { role?: ClientRole }) => {
     const role = payload?.role ?? 'unknown';
     socketRoles.set(socket.id, role);
+    for (const r of ROLE_ROOMS) if (r !== role) void socket.leave(r);
+    if (ROLE_ROOMS.includes(role)) void socket.join(role);
     broadcastClientCounts();
   });
 
@@ -376,6 +391,40 @@ io.on('connection', (socket) => {
   socket.on('operator:campfireReset', () => {
     engine.resetCampfire();
   });
+
+  // Ad break: batched taps from an audience phone (rate-limited per phone inside the engine)
+  socket.on('ad:tap', (payload?: { byObject?: Record<string, number>; random?: number }) => {
+    if (!payload || typeof payload !== 'object') return;
+    const byObject =
+      payload.byObject && typeof payload.byObject === 'object' && !Array.isArray(payload.byObject)
+        ? payload.byObject
+        : undefined;
+    engine.adTap(socket.id, { byObject, random: Number(payload.random) || 0 });
+  });
+
+  // Ad break: objects that touched the performer (Operator camera loop) or were clicked
+  socket.on('ad:catch', (payload?: { runId?: string; dropIds?: string[] }) => {
+    if (typeof payload?.runId !== 'string' || !Array.isArray(payload.dropIds)) return;
+    engine.adCatch(
+      payload.runId,
+      payload.dropIds.filter((id): id is string => typeof id === 'string')
+    );
+  });
+
+  // Ad break: detected bodies on the screen (only sent when the outline is switched on)
+  socket.on('ad:bodies', (payload?: { bodies?: unknown }) => {
+    if (!Array.isArray(payload?.bodies)) return;
+    io.to(SCREEN_ROOMS).volatile.emit('ad:bodies', { bodies: payload.bodies.slice(0, 6) });
+  });
+
+  socket.on('ad:close', () => {
+    engine.adClose();
+  });
+  socket.on('operator:adForceDrop', (payload?: { count?: number; objectIndex?: number }) => {
+    engine.adForceDrop(Number(payload?.count) || 1, Number.isInteger(payload?.objectIndex) ? payload!.objectIndex : -1);
+  });
+  socket.on('operator:adEndNow', () => engine.adEndNow());
+  socket.on('operator:adRestart', () => engine.adRestart());
 
   // Manual immediate catch trigger from Operator
   socket.on('operator:manualCatch', (payload?: { x?: number; y?: number }) => {

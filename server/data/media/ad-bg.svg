@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<defs>
+<radialGradient id="glow" cx="50%" cy="57%" r="60%">
+<stop offset="0" stop-color="#fff6a8"/><stop offset="0.45" stop-color="#ffd000"/><stop offset="1" stop-color="#ff7a00"/>
+</radialGradient>
+<radialGradient id="vig" cx="50%" cy="55%" r="75%">
+<stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#7a1d00" stop-opacity="0.45"/>
+</radialGradient>
+<linearGradient id="ribbon" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#c8102e"/></linearGradient>
+</defs>
+<rect width="1920" height="1080" fill="url(#glow)"/>
+<g fill="#ffffff" opacity="0.22"><path d="M960,620 L3360,620 L3345,889Z"/><path d="M960,620 L3300,1154 L3225,1413Z"/><path d="M960,620 L3122,1661 L2992,1897Z"/><path d="M960,620 L2836,2116 L2657,2317Z"/><path d="M960,620 L2456,2496 L2237,2652Z"/><path d="M960,620 L2001,2782 L1753,2885Z"/><path d="M960,620 L1494,2960 L1229,3005Z"/><path d="M960,620 L960,3020 L691,3005Z"/><path d="M960,620 L426,2960 L167,2885Z"/><path d="M960,620 L-81,2782 L-317,2652Z"/><path d="M960,620 L-536,2496 L-737,2317Z"/><path d="M960,620 L-916,2116 L-1072,1897Z"/><path d="M960,620 L-1202,1661 L-1305,1413Z"/><path d="M960,620 L-1380,1154 L-1425,889Z"/><path d="M960,620 L-1440,620 L-1425,351Z"/><path d="M960,620 L-1380,86 L-1305,-173Z"/><path d="M960,620 L-1202,-421 L-1072,-657Z"/><path d="M960,620 L-916,-876 L-737,-1077Z"/><path d="M960,620 L-536,-1256 L-317,-1412Z"/><path d="M960,620 L-81,-1542 L167,-1645Z"/><path d="M960,620 L426,-1720 L691,-1765Z"/><path d="M960,620 L960,-1780 L1229,-1765Z"/><path d="M960,620 L1494,-1720 L1753,-1645Z"/><path d="M960,620 L2001,-1542 L2237,-1412Z"/><path d="M960,620 L2456,-1256 L2657,-1077Z"/><path d="M960,620 L2836,-876 L2992,-657Z"/><path d="M960,620 L3122,-421 L3225,-173Z"/><path d="M960,620 L3300,86 L3345,351Z"/></g>
+<circle cx="960" cy="620" r="330" fill="#fff8c4" opacity="0.35"/>
+<rect width="1920" height="1080" fill="url(#vig)"/>
+<g font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">
+  <g transform="translate(960 150) rotate(-3)">
+    <rect x="-560" y="-92" width="1120" height="170" rx="30" fill="url(#ribbon)" stroke="#fff" stroke-width="10"/>
+    <text y="40" font-size="118" fill="#fff" stroke="#7a0016" stroke-width="6" paint-order="stroke">ลดกระหน่ำ!!</text>
+  </g>
+  <g transform="translate(250 330) rotate(-14)">
+    <circle r="120" fill="#c8102e" stroke="#fff" stroke-width="10"/>
+    <text y="-8" font-size="58" fill="#fff">ซื้อ 1</text>
+    <text y="56" font-size="58" fill="#ffe600">แถม 1</text>
+  </g>
+  <g transform="translate(1680 330) rotate(12)">
+    <polygon points="0,-150 38,-60 140,-70 72,8 120,100 22,70 -40,150 -50,52 -146,30 -66,-28 -110,-118 -20,-80" fill="#1d4ed8" stroke="#fff" stroke-width="10"/>
+    <text y="-4" font-size="62" fill="#fff">ใหม่!</text>
+    <text y="56" font-size="38" fill="#ffe600">NEW</text>
+  </g>
+  <text x="960" y="1010" font-size="44" fill="#7a2a00" opacity="0.55">*ภาพใช้เพื่อการโฆษณา รสชาติจริงอาจแตกต่างจากความฝัน</text>
+</g>
+<polygon points="150,84 160,120 196,130 160,140 150,176 140,140 104,130 140,120" fill="#fff"/><polygon points="1770,96 1782,138 1824,150 1782,162 1770,204 1758,162 1716,150 1758,138" fill="#fff"/><polygon points="260,862 269,891 298,900 269,909 260,938 251,909 222,900 251,891" fill="#fff"/><polygon points="1680,836 1690,870 1724,880 1690,890 1680,924 1670,890 1636,880 1670,870" fill="#fff"/><polygon points="560,54 566,74 586,80 566,86 560,106 554,86 534,80 554,74" fill="#fff"/><polygon points="1380,60 1387,83 1410,90 1387,97 1380,120 1373,97 1350,90 1373,83" fill="#fff"/><polygon points="90,492 96,514 118,520 96,526 90,548 84,526 62,520 84,514" fill="#fff"/><polygon points="1840,490 1847,513 1870,520 1847,527 1840,550 1833,527 1810,520 1833,513" fill="#fff"/>
+</svg>

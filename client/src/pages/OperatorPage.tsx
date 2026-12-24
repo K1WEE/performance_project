@@ -44,6 +44,7 @@ import {
   Users,
   Video,
   Volume2,
+  Megaphone,
 } from 'lucide-react';
 import type {
   AudioTarget,
@@ -65,7 +66,9 @@ import type {
   TransitionType,
   WallBoxKey,
 } from '@shared/types';
-import { IDENTITY_CORNERS } from '@shared/homography';
+import { IDENTITY_CORNERS, computeHomography } from '@shared/homography';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdCatcher, bodiesToScreen } from '../lib/adCatcher';
 import { PersonTracker } from '@shared/personTracker';
 import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
 import {
@@ -84,6 +87,7 @@ import { CueEditorModal } from '../components/CueEditorModal';
 import { BoxScaleSlider } from '../components/BoxStyleEditorSection';
 import { FollowControlPanel } from '../components/FollowControlPanel';
 import { CampfireControlPanel, type CampfireGestureLog } from '../components/CampfireControlPanel';
+import { AdBreakControlPanel } from '../components/AdBreakControlPanel';
 import {
   CameraDetectionSummary,
   EMPTY_DETECTION_SUMMARY,
@@ -94,7 +98,7 @@ import { ObsAudioMixer } from '../components/ObsAudioMixer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FloorTextStyleEditor } from '../components/FloorTextStyleEditor';
 
-type SourcesTab = 'layers' | 'vote' | 'follow' | 'campfire' | 'floor';
+type SourcesTab = 'layers' | 'vote' | 'follow' | 'campfire' | 'ad' | 'floor';
 type MixerTab = 'mixer' | 'stats' | 'sfx';
 type SetupTab = 'transition' | 'camera' | 'warp' | 'network';
 type PreviewFeed = MonitorFeed | 'camera';
@@ -125,6 +129,7 @@ const MODE_BADGE: Record<CueMode, string> = {
   fishing: 'bg-emerald-950/90 text-emerald-300 border-emerald-700/60',
   follow: 'bg-violet-950/90 text-violet-300 border-violet-700/60',
   campfire: 'bg-orange-950/90 text-orange-300 border-orange-700/60',
+  adbreak: 'bg-yellow-950/90 text-yellow-300 border-yellow-700/60',
   ending: 'bg-rose-950/90 text-rose-300 border-rose-700/60',
 };
 
@@ -209,6 +214,8 @@ export const OperatorPage: React.FC = () => {
   const resetFollowOrderRef = useRef(false);
   const swipeDetectorRef = useRef(new ArmSwipeDetector());
   const campfireCueIdRef = useRef<string | null>(null);
+  const adCatcherRef = useRef(new AdCatcher());
+  const adCatchCountRef = useRef(0);
   const gestureFlashRef = useRef<{ text: string; color: string; until: number } | null>(null);
   const [lastCampfireGesture, setLastCampfireGesture] = useState<CampfireGestureLog | null>(null);
   const detectionSummaryRef = useRef<DetectionSummary>(EMPTY_DETECTION_SUMMARY);
@@ -400,6 +407,8 @@ export const OperatorPage: React.FC = () => {
     }
   };
 
+  useEffect(() => adCatcherRef.current.attach(socket), [socket]);
+
   useEffect(() => {
     return () => {
       stopCamera();
@@ -553,6 +562,24 @@ export const OperatorPage: React.FC = () => {
               }
             } else {
               campfireCueIdRef.current = null;
+            }
+
+            // AD BREAK: falling objects that touch the performer's body count as caught
+            if (liveCue?.mode === 'adbreak') {
+              const adConfig = normalizeAdBreakConfig(liveCue.adBreakConfig);
+              const adRunId = stateRef.current?.adBreak?.cueId === liveCue.id ? stateRef.current.adBreak.runId : null;
+              const H = computeHomography(cal.corners, IDENTITY_CORNERS);
+              const screenBodies = bodiesToScreen(result.bodies, H);
+              const caught = adCatcherRef.current.update(screenBodies, adConfig, adRunId, now);
+              adCatchCountRef.current += caught.length;
+              if (adConfig.showBodyOutline) {
+                socket.volatile.emit('ad:bodies', { bodies: screenBodies });
+              }
+              if (caught.length > 0) {
+                gestureFlashRef.current = { text: `รับได้ +${caught.length}`, color: '#16a34a', until: now + 600 };
+              }
+              const flash = gestureFlashRef.current;
+              if (flash && flash.until > now) drawTag(ctx, flash.text, cw / 2 - 40, 26, flash.color);
             }
             ctx.restore();
 
@@ -863,6 +890,21 @@ export const OperatorPage: React.FC = () => {
               label: 'Campfire: ก่อไฟปิ้งปลา',
               sublabel: `${cf.display.toUpperCase()} • ฟืน ${cf.woodPositions.length} • ปิ้ง ${cf.grillSec}s • กิน ${cf.biteCount} คำ`,
               icon: <Flame className="w-3.5 h-3.5 text-orange-400" aria-hidden="true" />,
+              visible: true,
+              canToggle: false,
+            },
+          ] as SourceListItem[];
+        })()
+      : []),
+    ...(inspectedCue.mode === 'adbreak'
+      ? (() => {
+          const ad = normalizeAdBreakConfig(inspectedCue.adBreakConfig);
+          return [
+            {
+              id: 'adbreak',
+              label: 'Ad Break: โฆษณาคั่น',
+              sublabel: `${ad.display.toUpperCase()} • ${ad.durationSec}s • ของ ${ad.objects.length} แบบ • สูงสุด ${ad.maxOnScreen} ชิ้น`,
+              icon: <Megaphone className="w-3.5 h-3.5 text-yellow-400" aria-hidden="true" />,
               visible: true,
               canToggle: false,
             },
@@ -1572,6 +1614,7 @@ export const OperatorPage: React.FC = () => {
                   ['vote', 'Vote', Boolean(currentCue.voteConfig)],
                   ['follow', 'Follow', currentCue.mode === 'follow'],
                   ['campfire', 'Fire', currentCue.mode === 'campfire'],
+                  ['ad', 'Ad', currentCue.mode === 'adbreak'],
                   ['floor', 'Floor', currentCue.floorSettings.fishingActive],
                 ] as Array<[SourcesTab, string, boolean]>
               ).map(([id, label, hot]) => (
@@ -1845,6 +1888,35 @@ export const OperatorPage: React.FC = () => {
               ) : (
                 <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
                   ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-orange-300">campfire</span> (ปัจจุบัน: {currentCue.mode})
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: AD BREAK (โฆษณาคั่น) — TIMER, SCORE, TEST DROPS */}
+          {sourcesTab === 'ad' && (
+            <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24]">
+              {currentCue.mode === 'adbreak' ? (
+                <AdBreakControlPanel
+                  cue={currentCue}
+                  runtime={state.adBreak?.cueId === currentCue.id ? state.adBreak : null}
+                  cameraActive={cameraActive}
+                  trackingMode={calibration.cameraCalibration.mode}
+                  voters={state.clients.voters}
+                  onForceDrop={(count, objectIndex) => socket.emit('operator:adForceDrop', { count, objectIndex })}
+                  onEndNow={() => socket.emit('operator:adEndNow')}
+                  onRestart={() => socket.emit('operator:adRestart')}
+                  onClose={() => socket.emit('ad:close')}
+                  onToggleOutline={(on) =>
+                    updateCueByIndex(state.currentCueIndex, (cue) => {
+                      cue.adBreakConfig = { ...normalizeAdBreakConfig(cue.adBreakConfig), showBodyOutline: on };
+                      return cue;
+                    })
+                  }
+                />
+              ) : (
+                <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
+                  ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-yellow-300">adbreak</span> (ปัจจุบัน: {currentCue.mode})
                 </div>
               )}
             </div>

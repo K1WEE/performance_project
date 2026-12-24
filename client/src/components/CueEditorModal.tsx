@@ -13,6 +13,8 @@ import { createDefaultFollowConfig } from '@shared/follow';
 import { normalizeCampfireConfig } from '@shared/campfire';
 import { FollowEditorSection } from './FollowEditorSection';
 import { CampfireEditorSection } from './CampfireEditorSection';
+import { AdBreakEditorSection } from './AdBreakEditorSection';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { BoxStyleEditorSection, ImagePicker } from './BoxStyleEditorSection';
 
 interface CueEditorModalProps {
@@ -40,6 +42,8 @@ const SFX_OPTIONS: Array<{ value: '' | SfxName; label: string }> = [
   { value: 'sizzle', label: 'Sizzle (ปลาลงไฟ)' },
   { value: 'ding', label: 'Ding (สุกแล้ว)' },
   { value: 'bite', label: 'Bite (กัดกิน)' },
+  { value: 'pop', label: 'Pop (รับของได้)' },
+  { value: 'thud', label: 'Thud (ของตกพื้น)' },
 ];
 
 export const CueEditorModal: React.FC<CueEditorModalProps> = ({
@@ -57,6 +61,9 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
     }
     if (initial.mode === 'campfire') {
       initial.campfireConfig = normalizeCampfireConfig(initial.campfireConfig);
+    }
+    if (initial.mode === 'adbreak') {
+      initial.adBreakConfig = normalizeAdBreakConfig(initial.adBreakConfig);
     }
     return initial;
   });
@@ -242,6 +249,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                         : draft.followConfig,
                     campfireConfig:
                       nextMode === 'campfire' ? normalizeCampfireConfig(draft.campfireConfig) : draft.campfireConfig,
+                    adBreakConfig:
+                      nextMode === 'adbreak' ? normalizeAdBreakConfig(draft.adBreakConfig) : draft.adBreakConfig,
                   });
                   if (nextMode === 'vote') ensureVoteConfig();
                 }}
@@ -253,6 +262,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 <option value="fishing">Fishing (มินิเกมจับปลาบนพื้น)</option>
                 <option value="follow">Follow (กล้องจับตัวคน + ภาพตามตัว)</option>
                 <option value="campfire">Campfire (ก่อไฟปิ้งปลา — กวาดแขนเก็บฟืน ปิ้งปลา แล้วกิน)</option>
+                <option value="adbreak">Ad Break (โฆษณาคั่น — คนดูกดให้ของหล่น นักแสดงรับ)</option>
                 <option value="ending">Ending (บทสรุปจบโชว์)</option>
               </select>
             </div>
@@ -303,6 +313,15 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                   ? draft.wallMedia.src || undefined
                   : undefined
               }
+            />
+          )}
+
+          {draft.mode === 'adbreak' && draft.adBreakConfig && (
+            <AdBreakEditorSection
+              config={draft.adBreakConfig}
+              onChange={(adBreakConfig) => setDraft((prev) => ({ ...prev, adBreakConfig }))}
+              imageAssets={imageAssets}
+              onUploadMedia={onUploadMedia}
             />
           )}
 

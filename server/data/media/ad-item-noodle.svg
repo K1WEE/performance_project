@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<defs><linearGradient id="c" x1="0" x2="1"><stop offset="0" stop-color="#e8e8e8"/><stop offset="0.4" stop-color="#ffffff"/><stop offset="1" stop-color="#cfcfcf"/></linearGradient></defs>
+<path d="M30 40 h140 l-18 140 q-52 12 -104 0z" fill="url(#c)" stroke="#bbb" stroke-width="3"/>
+<path d="M36 82 h128 l-6 46 h-116z" fill="#ff3b30"/>
+<text x="100" y="118" font-size="30" fill="#fff" font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">บะหมี่โขง</text>
+<path d="M44 150 h112" stroke="#ffcc00" stroke-width="8"/>
+<rect x="22" y="28" width="156" height="18" rx="6" fill="#ffcc00" stroke="#d4a300" stroke-width="3"/>
+<path d="M58 28 q8 -20 18 -4 q8 -22 20 -4 q10 -20 20 -2 q10 -18 20 0" fill="none" stroke="#f5c542" stroke-width="7" stroke-linecap="round"/>
+<path d="M70 14 q6 -8 0 -14 M100 12 q6 -8 0 -14 M130 14 q6 -8 0 -14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.9"/>
+</svg>

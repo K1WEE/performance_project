@@ -1,5 +1,7 @@
 import type {
   ActiveTransitionEvent,
+  AdBreakRuntimeState,
+  AdDrop,
   AudioTarget,
   CalibrationConfig,
   CampfireGesture,
@@ -24,6 +26,8 @@ import {
   createCampfireRuntime,
   normalizeCampfireConfig,
 } from '../shared/campfire';
+import { normalizeAdBreakConfig } from '../shared/adBreak';
+import { AdBreakSession } from './adBreak';
 
 export interface ShowEngineCallbacks {
   onStateChange?: (state: ShowRuntimeState) => void;
@@ -31,6 +35,12 @@ export interface ShowEngineCallbacks {
   onSfxTrigger?: (sfx: SfxName) => void;
   /** Campfire countdown / cooking-stage ticks (phase changes go through onStateChange) */
   onCampfireUpdate?: (campfire: CampfireRuntimeState | null) => void;
+  /** Ad break: new falling objects */
+  onAdDrops?: (runId: string, drops: AdDrop[]) => void;
+  /** Ad break: an object was caught */
+  onAdCaught?: (runId: string, dropId: string) => void;
+  /** Ad break: counters (taps / caught / missed), throttled; phase changes go through onStateChange */
+  onAdUpdate?: (adBreak: AdBreakRuntimeState | null) => void;
 }
 
 /** How often the grill countdown is checked */
@@ -64,6 +74,7 @@ export class ShowEngine {
   private campfire: CampfireRuntimeState | null = null;
   private campfireFishTimer: ReturnType<typeof setTimeout> | null = null;
   private campfireGrillTimer: ReturnType<typeof setInterval> | null = null;
+  private adSession: AdBreakSession | null = null;
   private clients: ConnectedClientsInfo = {
     operators: 0,
     walls: 0,
@@ -90,6 +101,8 @@ export class ShowEngine {
     };
     this.callbacks = options?.callbacks ?? {};
     this.stats = { ...this.script.initialStats };
+    // The server can start up on an ad cue (e.g. restarted mid-show)
+    this.initAdBreakForCue(this.script.cues[this.currentCueIndex]);
   }
 
   public getState(): ShowRuntimeState {
@@ -111,6 +124,7 @@ export class ShowEngine {
       lastTransition: this.lastTransition ? { ...this.lastTransition } : null,
       followVisibility: { ...this.followVisibility },
       campfire: this.campfire ? { ...this.campfire } : null,
+      adBreak: this.adSession ? this.adSession.getRuntime() : null,
       clients: { ...this.clients },
       network: { ...this.network },
       calibration: structuredClone(this.calibration),
@@ -145,6 +159,7 @@ export class ShowEngine {
       this.currentCueIndex = this.script.cues.length - 1;
     }
     this.syncCampfireWithLiveCue();
+    this.syncAdBreakWithLiveCue();
     this.emitState();
   }
 
@@ -190,6 +205,7 @@ export class ShowEngine {
     this.blackout = false;
     this.followVisibility = {};
     this.initCampfireForCue(this.script.cues[0]);
+    this.initAdBreakForCue(this.script.cues[0]);
     this.emitState();
   }
 
@@ -205,6 +221,7 @@ export class ShowEngine {
     this.followVisibility = {};
     const cue = this.script.cues[clamped];
     this.initCampfireForCue(cue);
+    this.initAdBreakForCue(cue);
 
     const validTypes: TransitionType[] = ['cut', 'fade', 'fade_to_black'];
     const effectiveType =
@@ -493,9 +510,51 @@ export class ShowEngine {
     this.emitState();
   }
 
+  /** Audience taps during an ad break (already batched by the phone). Returns how many counted. */
+  public adTap(senderId: string, counts: { byObject?: Record<string, number>; random?: number }): number {
+    return this.adSession ? this.adSession.addTaps(senderId, counts) : 0;
+  }
+
+  /** Objects seen touching the performer (or clicked by the Operator) */
+  public adCatch(runId: string, dropIds: string[]): number {
+    const session = this.adSession;
+    if (!session || session.runId !== runId) return 0;
+    let n = 0;
+    for (const id of dropIds.slice(0, 40)) if (session.catchDrop(id)) n += 1;
+    return n;
+  }
+
+  /** Operator test: drop objects without audience taps */
+  public adForceDrop(count: number, objectIndex = -1): void {
+    this.adSession?.forceDrop(count, objectIndex);
+  }
+
+  /** Operator: end the ad now (bar full, X appears) */
+  public adEndNow(): void {
+    this.adSession?.endNow();
+  }
+
+  /** Operator: run the live ad again from 0 */
+  public adRestart(): void {
+    this.initAdBreakForCue(this.script.cues[this.currentCueIndex]);
+    this.emitState();
+  }
+
+  /** The X on the ad was clicked. Goes on to the next cue when the cue says so. */
+  public adClose(): boolean {
+    const cue = this.script.cues[this.currentCueIndex];
+    if (!this.adSession || cue?.mode !== 'adbreak') return false;
+    if (!normalizeAdBreakConfig(cue.adBreakConfig).closeGoesToNextCue) return false;
+    if (this.currentCueIndex >= this.script.cues.length - 1) return false;
+    this.nextCue();
+    return true;
+  }
+
   public destroy(): void {
     this.clearVoteTimer();
     this.clearCampfireTimers();
+    this.adSession?.dispose();
+    this.adSession = null;
   }
 
   private initCampfireForCue(cue: SceneCue | undefined): void {
@@ -529,6 +588,38 @@ export class ShowEngine {
     if (this.campfire.phase !== 'done') {
       this.campfire.biteTotal = Math.max(config.biteCount, this.campfire.bites + (this.campfire.phase === 'eating' ? 1 : 0));
     }
+  }
+
+  private initAdBreakForCue(cue: SceneCue | undefined): void {
+    this.adSession?.dispose();
+    this.adSession = null;
+    if (!cue || cue.mode !== 'adbreak') return;
+    const session: AdBreakSession = new AdBreakSession(cue.id, normalizeAdBreakConfig(cue.adBreakConfig), {
+      onDrops: (runId, drops) => this.callbacks.onAdDrops?.(runId, drops),
+      onCaught: (runId, dropId) => this.callbacks.onAdCaught?.(runId, dropId),
+      onCounters: (runtime) => {
+        if (this.adSession === session) this.callbacks.onAdUpdate?.(runtime);
+      },
+      onPhaseChange: () => {
+        if (this.adSession === session) this.emitState();
+      },
+      onSfx: (sfx) => this.callbacks.onSfxTrigger?.(sfx),
+    });
+    this.adSession = session;
+  }
+
+  /** After a script save: start/stop the ad if the live cue's mode changed, apply edits otherwise */
+  private syncAdBreakWithLiveCue(): void {
+    const cue = this.script.cues[this.currentCueIndex];
+    if (cue?.mode !== 'adbreak') {
+      if (this.adSession) this.initAdBreakForCue(undefined);
+      return;
+    }
+    if (!this.adSession || this.adSession.cueId !== cue.id) {
+      this.initAdBreakForCue(cue);
+      return;
+    }
+    this.adSession.updateConfig(normalizeAdBreakConfig(cue.adBreakConfig));
   }
 
   private currentCampfireConfig() {

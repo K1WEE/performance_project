@@ -41,7 +41,94 @@ export interface WallMediaConfig {
   builtinPreset?: WallBuiltinPreset;
 }
 
-export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'campfire' | 'ending';
+export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'campfire' | 'adbreak' | 'ending';
+
+/** One kind of object the audience can make fall during an ad break */
+export interface AdDropObject {
+  id: string;
+  label: string;
+  /** Image ('' = built-in coloured placeholder) */
+  src: string;
+  /** Width on screen, % of screen width */
+  widthPercent: number;
+}
+
+/**
+ * Ad-break cue ("โฆษณาคั่น"): a fake ad interrupts the show. The audience taps on their phones to
+ * drop objects from the top of the screen; the performer catches them with their body (camera),
+ * missed ones hit the ground. A yellow progress bar runs once from left to right, then a close (X)
+ * button appears at the top right.
+ */
+export interface AdBreakCueSettings {
+  display: 'wall' | 'floor';
+  /** How long the yellow ad bar takes to run from left to right (seconds, no loop) */
+  durationSec: number;
+  /** Background image ('' = built-in ad look) */
+  backgroundSrc: string;
+  /** Objects that can fall (1..8) */
+  objects: AdDropObject[];
+  /** Audience phones: one square per object to pick (true) or one big button = random object (false) */
+  audiencePicksObject: boolean;
+  /** Fall time range from the top to the ground, seconds (a random value in between per object) */
+  fallSecMin: number;
+  fallSecMax: number;
+  /** Most objects falling at the same time (protects the projector and the performer) */
+  maxOnScreen: number;
+  /** Most new objects per second, however fast the audience taps */
+  maxDropsPerSec: number;
+  /** Drop one by itself after this many seconds without taps (0 = never) */
+  idleDropEverySec: number;
+  /** Where objects land, 0 (top) .. 1 (bottom) of the screen */
+  groundY: number;
+  /** Extra catch margin around the performer's body, % of screen width */
+  hitPaddingPercent: number;
+  /** Draw the detected body on the screen (rehearsal aid) */
+  showBodyOutline: boolean;
+  /** Show the caught / missed counter */
+  showScore: boolean;
+  /** Clicking the X goes to the next cue */
+  closeGoesToNextCue: boolean;
+  /** Small label next to the timer, e.g. "โฆษณา" */
+  adLabel: string;
+}
+
+export type AdBreakPhase = 'playing' | 'ended';
+
+export interface AdBreakRuntimeState {
+  cueId: string;
+  /** Changes every time the ad (re)starts */
+  runId: string;
+  phase: AdBreakPhase;
+  durationSec: number;
+  /** ms since the ad started, measured on the server when this state was sent */
+  elapsedMs: number;
+  /** Taps received from the audience (all of them, also ones that did not drop anything) */
+  taps: number;
+  dropped: number;
+  caught: number;
+  missed: number;
+}
+
+/** One falling object, sent by the server when it is released */
+export interface AdDrop {
+  id: string;
+  /** Index into AdBreakCueSettings.objects */
+  objectIndex: number;
+  /** Horizontal center, 0..1 */
+  x: number;
+  /** Time from the top of the screen to the ground, ms */
+  fallMs: number;
+  /** Wait this long after receiving before it starts falling (spreads a batch out) */
+  delayMs: number;
+  /** Rotation while falling, degrees per second (negative = anticlockwise) */
+  spinDegPerSec: number;
+}
+
+/** A detected body, already mapped onto the screen (0..1) */
+export interface AdScreenBody {
+  points: Point[];
+  bones: Array<[Point, Point]>;
+}
 
 /**
  * Campfire cue ("ก่อไฟปิ้งปลา"): sweep an arm up to collect wood into a pile, the pile catches
@@ -173,7 +260,9 @@ export type SfxName =
   | 'ignite'
   | 'sizzle'
   | 'ding'
-  | 'bite';
+  | 'bite'
+  | 'pop'
+  | 'thud';
 
 /** The boxes drawn on the wall HUD that can be hidden or re-skinned per cue */
 export type WallBoxKey = 'telemetry' | 'clock' | 'qrBadge' | 'vote' | 'banner';
@@ -222,6 +311,7 @@ export interface SceneCue {
   voteConfig?: VoteConfig;
   followConfig?: FollowCueSettings;
   campfireConfig?: CampfireCueSettings;
+  adBreakConfig?: AdBreakCueSettings;
   /** Per-cue look of the wall boxes, stat bars (hide / frame images) */
   boxStyles?: CueBoxStyles;
   statDeltaOnEnter?: Partial<GameStats>;
@@ -402,6 +492,8 @@ export interface ShowRuntimeState {
   followVisibility: Record<string, boolean>;
   /** Progress of the current campfire cue (null on other cues) */
   campfire: CampfireRuntimeState | null;
+  /** Progress of the current ad-break cue (null on other cues) */
+  adBreak: AdBreakRuntimeState | null;
   clients: ConnectedClientsInfo;
   network: NetworkInfo;
   calibration: CalibrationConfig;
