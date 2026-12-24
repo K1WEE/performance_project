@@ -6,8 +6,7 @@ import {
   EyeOff,
   ExternalLink,
   Flame,
-  FolderOpen,
-  FolderPlus,
+  Grid3x3,
   Image as ImageIcon,
   Layers3,
   Lock,
@@ -15,8 +14,11 @@ import {
   Paintbrush,
   PenLine,
   Plus,
+  Projector,
+  Redo2,
   Trash2,
   Type,
+  Undo2,
   Unlock,
   Upload,
   Video,
@@ -26,15 +28,33 @@ import type {
   GhostArcadeCueLink,
   MediaAsset,
   SceneContainer,
-  SceneCue,
   SceneFolder,
   SceneInkStroke,
   SceneItem,
   SceneItemKind,
   SceneMapping,
   SceneMappingSurface,
+  ScenePreview,
+  ShowScript,
 } from '@shared/types';
-import { SceneLayersOverlay } from '../components/SceneLayersOverlay';
+import { IDENTITY_CORNERS, computeHomography, isPointInPolygon, projectPoint } from '@shared/homography';
+import {
+  containerCorners,
+  cornersForAspect,
+  createMesh,
+  extractGroup,
+  extractInstance,
+  instantiateGroup,
+  isEmptyFrame,
+  itemCorners,
+  moveSurfaceHandle,
+  translateSurface,
+  untag,
+  type SurfaceHandle,
+} from '@shared/surfaceMapping';
+import { MappingHandles, MappingInspector, type MapTool } from '../components/MappingEditor';
+import { SceneGroupShelf } from '../components/SceneGroupShelf';
+import { SceneLayersOverlay, SurfaceSpace } from '../components/SceneLayersOverlay';
 import { useShowSocket } from '../lib/socket';
 
 type PaletteEntry = { kind: SceneItemKind; label: string; src?: string };
@@ -51,11 +71,22 @@ type DragState =
       containerWidth: number;
       containerHeight: number;
     }
+  | {
+      type: 'warp';
+      containerId: string;
+      itemId?: string;
+      index: number;
+      startX: number;
+      startY: number;
+      /** Set by the first move */
+      origin: SceneMappingSurface | null;
+    }
   | null;
 
 type BuilderMode = 'compose' | 'map' | 'draw';
 type MediaDisplay = 'hidden' | 'compact' | 'full';
-type MapDrag = { surfaceId: string; cornerIndex: number } | null;
+type SceneDraft = { containers: SceneContainer[]; mapping: SceneMapping };
+type SaveStatus = 'saved' | 'saving' | 'error';
 type DrawTool = 'pen' | 'note';
 
 const OSC_DEFAULT: GhostArcadeCueLink = {
@@ -70,6 +101,34 @@ const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, v
 const cloneContainers = (containers?: SceneContainer[]) => structuredClone(containers ?? []);
 const EMPTY_MAPPING = (): SceneMapping => ({ surfaces: [], strokes: [], notes: [] });
 const cloneMapping = (mapping?: SceneMapping) => structuredClone(mapping ?? EMPTY_MAPPING());
+const makeId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && Boolean(target.closest('textarea, input:not([type=range]):not([type=checkbox])'));
+
+/** Same formats the server lists in the media library. */
+function mediaKindOf(fileName: string): 'image' | 'video' | null {
+  if (/\.(mp4|webm|mov|m4v)$/i.test(fileName)) return 'video';
+  if (/\.(png|jpe?g|webp|gif)$/i.test(fileName)) return 'image';
+  return null;
+}
+
+/** Width / height of a file, or null when this browser cannot show it. */
+function readAspect(src: string, kind: 'image' | 'video'): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (kind === 'video') {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => resolve(video.videoHeight ? video.videoWidth / video.videoHeight : null);
+      video.onerror = () => resolve(null);
+      video.src = src;
+    } else {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalHeight ? image.naturalWidth / image.naturalHeight : null);
+      image.onerror = () => resolve(null);
+      image.src = src;
+    }
+  });
+}
 
 function buildItem(entry: PaletteEntry, x = 0.5, y = 0.5): SceneItem {
   const id = `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -111,7 +170,7 @@ function buildContainer(label: string, x = 0.5, y = 0.5): SceneContainer {
 }
 
 export const SceneBuilderPage: React.FC = () => {
-  const { state, connected } = useShowSocket('operator');
+  const { socket, state, connected } = useShowSocket('operator');
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
   const [cueIndex, setCueIndex] = useState(0);
   const [containers, setContainers] = useState<SceneContainer[]>([]);
@@ -121,8 +180,18 @@ export const SceneBuilderPage: React.FC = () => {
   const [builderMode, setBuilderMode] = useState<BuilderMode>('compose');
   const [selectedSurfaceId, setSelectedSurfaceId] = useState<string | null>(null);
   const [mediaDisplay, setMediaDisplay] = useState<MediaDisplay>('compact');
-  const [folderName, setFolderName] = useState('');
-  const [selectedFolderId, setSelectedFolderId] = useState<string>('');
+  const [mapTool, setMapTool] = useState<MapTool>('corner');
+  const [mapHandle, setMapHandle] = useState<SurfaceHandle>(null);
+  const [maskDrawing, setMaskDrawing] = useState(false);
+  const maskBeforeDrawingRef = useRef<SceneMappingSurface['mask']>(undefined);
+  const [moveGroup, setMoveGroup] = useState(true);
+  const [checkedSurfaceIds, setCheckedSurfaceIds] = useState<string[]>([]);
+  const [align, setAlign] = useState(false);
+  const [testPattern, setTestPattern] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [notice, setNotice] = useState('');
+  /** Proportions of the files used by props, to put corner handles on the picture itself */
+  const [aspects, setAspects] = useState<Record<string, number>>({});
   const [drawTool, setDrawTool] = useState<DrawTool>('pen');
   const [drawColor, setDrawColor] = useState('#facc15');
   const [drawWidth, setDrawWidth] = useState(0.008);
@@ -131,16 +200,41 @@ export const SceneBuilderPage: React.FC = () => {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState>(null);
-  const mapDragRef = useRef<MapDrag>(null);
   const strokeIdRef = useRef<string | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  /** The Cue the current draft belongs to */
+  const draftCueIdRef = useRef('');
+  const draftRevisionRef = useRef(0);
+  const savedRevisionRef = useRef(0);
+  const pendingScenesRef = useRef(new globalThis.Map<string, SceneDraft>());
+  const sceneSaveQueuedRef = useRef(false);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const historyRef = useRef<{ past: SceneDraft[]; future: SceneDraft[]; current: SceneDraft; lastPush: number }>({
+    past: [], future: [], current: { containers: [], mapping: EMPTY_MAPPING() }, lastPush: 0,
+  });
+  const previewTimerRef = useRef(0);
+  const previewOptionsRef = useRef({ align, testPattern, selectedSurfaceId });
+  previewOptionsRef.current = { align, testPattern, selectedSurfaceId };
 
   const activeCue = state?.script.cues[cueIndex];
   const selectedContainer = containers.find((container) => container.id === selectedContainerId) ?? null;
   const selectedItem = selectedContainer?.items.find((item) => item.id === selectedItemId) ?? null;
   const selectedSurface = mapping.surfaces.find((surface) => surface.id === selectedSurfaceId) ?? null;
   const sceneFolders = state?.script.sceneFolders ?? [];
+  const checkedIds = checkedSurfaceIds.filter((id) => mapping.surfaces.some((surface) => surface.id === id));
+  const usedFolderIds = new Set(
+    [...containers, ...mapping.surfaces].flatMap((entry) => entry.group?.folderId ?? [])
+  );
+  const groupName = (folderId: string) =>
+    sceneFolders.find((folder) => folder.id === folderId)?.name ?? 'Group ที่ลบแล้ว';
+
+  useEffect(() => {
+    if (!selectedItem?.src || (selectedItem.kind !== 'image' && selectedItem.kind !== 'video')) return;
+    const { src, kind } = selectedItem;
+    if (aspects[src]) return;
+    void readAspect(src, kind).then((aspect) => {
+      if (aspect) setAspects((known) => ({ ...known, [src]: aspect }));
+    });
+  }, [selectedItem?.src]);
 
   const palette = useMemo<PaletteEntry[]>(
     () => [
@@ -157,52 +251,165 @@ export const SceneBuilderPage: React.FC = () => {
     [mediaAssets]
   );
 
+  /** Shows the draft on the real projector: while it has unsaved changes, or all the time in Align mode. */
+  const sendPreview = () => {
+    const options = previewOptionsRef.current;
+    const unsaved = draftRevisionRef.current !== savedRevisionRef.current;
+    const preview: ScenePreview | null =
+      draftCueIdRef.current && (options.align || unsaved)
+        ? { cueId: draftCueIdRef.current, containers: containersRef.current, mapping: mappingRef.current, ...options }
+        : null;
+    socket.emit('scene:preview', preview);
+  };
+
+  const schedulePreview = () => {
+    if (previewTimerRef.current) return;
+    previewTimerRef.current = window.setTimeout(() => {
+      previewTimerRef.current = 0;
+      sendPreview();
+    }, 33);
+  };
+
   const replaceDraft = (next: SceneContainer[]) => {
     containersRef.current = next;
     setContainers(next);
+    draftRevisionRef.current += 1;
+    schedulePreview();
   };
 
   const replaceMappingDraft = (next: SceneMapping) => {
     mappingRef.current = next;
     setMapping(next);
+    draftRevisionRef.current += 1;
+    schedulePreview();
   };
 
-  const saveCue = async (cue: SceneCue) => {
-    const current = stateRef.current;
-    if (!current) return;
-    const nextScript = {
-      ...current.script,
-      cues: current.script.cues.map((candidate) => (candidate.id === cue.id ? cue : candidate)),
-    };
-    await fetch('/api/script', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextScript),
+  /**
+   * Changes the show file one edit at a time, always starting from the server's latest copy, so quick
+   * edits here (or edits on the Operator page) do not undo each other.
+   */
+  const updateScript = (mutate: (script: ShowScript) => ShowScript): Promise<boolean> => {
+    const job = saveQueueRef.current.then(async () => {
+      setSaveStatus('saving');
+      try {
+        const latest = await fetch('/api/script');
+        if (!latest.ok) throw new Error(`load failed (${latest.status})`);
+        const saved = await fetch('/api/script', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(mutate((await latest.json()) as ShowScript)),
+        });
+        if (!saved.ok) throw new Error(`save failed (${saved.status})`);
+        setSaveStatus('saved');
+        return true;
+      } catch {
+        setSaveStatus('error');
+        return false;
+      }
+    });
+    saveQueueRef.current = job;
+    return job;
+  };
+
+  /** Saves every scene waiting in pendingScenes. Changes made meanwhile are combined into the next save. */
+  const savePendingScenes = () => {
+    if (sceneSaveQueuedRef.current) return;
+    sceneSaveQueuedRef.current = true;
+    const pending = pendingScenesRef.current;
+    let scenes = new globalThis.Map<string, SceneDraft>();
+    void updateScript((script) => {
+      sceneSaveQueuedRef.current = false;
+      scenes = new globalThis.Map(pending);
+      return {
+        ...script,
+        cues: script.cues.map((cue) => {
+          const scene = scenes.get(cue.id);
+          return scene ? { ...cue, sceneContainers: scene.containers, sceneMapping: scene.mapping } : cue;
+        }),
+      };
+    }).then((ok) => {
+      sceneSaveQueuedRef.current = false;
+      // After a failure everything stays in pending, so the next edit or the retry button saves it.
+      if (!ok) return;
+      scenes.forEach((scene, id) => {
+        if (pending.get(id) === scene) pending.delete(id);
+      });
+      const saved = scenes.get(draftCueIdRef.current);
+      if (saved?.containers === containersRef.current && saved.mapping === mappingRef.current) {
+        savedRevisionRef.current = draftRevisionRef.current;
+      } else if (pending.size > 0) {
+        savePendingScenes();
+      }
+      schedulePreview();
     });
   };
 
-  const persistScene = (nextContainers: SceneContainer[], nextMapping: SceneMapping) => {
-    if (!activeCue) return;
-    void saveCue({ ...activeCue, sceneContainers: nextContainers, sceneMapping: nextMapping });
+  const persistDraft = () => {
+    if (!draftCueIdRef.current) return;
+    pendingScenesRef.current.set(draftCueIdRef.current, { containers: containersRef.current, mapping: mappingRef.current });
+    savePendingScenes();
   };
 
-  const persistContainers = (next: SceneContainer[]) => {
-    persistScene(next, mappingRef.current);
+  /** Ends one edit: adds an undo step and saves. */
+  const commitDraft = () => {
+    const history = historyRef.current;
+    const now = Date.now();
+    // One slider sweep fires many changes; keep them as a single undo step.
+    if (now - history.lastPush > 500) history.past = [...history.past.slice(-49), history.current];
+    history.lastPush = now;
+    history.future = [];
+    history.current = { containers: containersRef.current, mapping: mappingRef.current };
+    persistDraft();
   };
+
+  const stepHistory = (direction: 'undo' | 'redo') => {
+    const history = historyRef.current;
+    const target = direction === 'undo' ? history.past.pop() : history.future.pop();
+    if (!target) return;
+    (direction === 'undo' ? history.future : history.past).push(history.current);
+    history.current = target;
+    history.lastPush = 0;
+    setMapHandle(null);
+    setMaskDrawing(false);
+    replaceDraft(target.containers);
+    replaceMappingDraft(target.mapping);
+    persistDraft();
+  };
+  const stepHistoryRef = useRef(stepHistory);
+  stepHistoryRef.current = stepHistory;
 
   const commitContainers = (next: SceneContainer[]) => {
     replaceDraft(next);
-    persistContainers(next);
-  };
-
-  const persistMapping = (next: SceneMapping) => {
-    persistScene(containersRef.current, next);
+    commitDraft();
   };
 
   const commitMapping = (next: SceneMapping) => {
     replaceMappingDraft(next);
-    persistMapping(next);
+    commitDraft();
   };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || isTyping(event.target)) return;
+      const redo = event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey);
+      if (!redo && event.code !== 'KeyZ') return;
+      event.preventDefault();
+      stepHistoryRef.current(redo ? 'redo' : 'undo');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Also resend after a reconnect: the server forgets the preview when this page disconnects.
+  useEffect(() => {
+    if (connected) schedulePreview();
+  }, [align, testPattern, selectedSurfaceId, connected]);
+
+  useEffect(() => () => {
+    window.clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = 0;
+    socket.emit('scene:preview', null);
+  }, [socket]);
 
   useEffect(() => {
     const loadMedia = async () => {
@@ -222,13 +429,22 @@ export const SceneBuilderPage: React.FC = () => {
   }, [state?.script.cues.length]);
 
   useEffect(() => {
-    const next = cloneContainers(activeCue?.sceneContainers);
+    if (!activeCue) return;
+    const unsaved = pendingScenesRef.current.get(activeCue.id);
+    const next = cloneContainers(unsaved?.containers ?? activeCue.sceneContainers);
+    const nextMapping = cloneMapping(unsaved?.mapping ?? activeCue.sceneMapping);
+    draftCueIdRef.current = activeCue.id;
     replaceDraft(next);
-    const nextMapping = cloneMapping(activeCue?.sceneMapping);
     replaceMappingDraft(nextMapping);
+    if (!unsaved) savedRevisionRef.current = draftRevisionRef.current;
+    historyRef.current = { past: [], future: [], current: { containers: next, mapping: nextMapping }, lastPush: 0 };
     setSelectedContainerId(next[0]?.id ?? null);
     setSelectedItemId(null);
     setSelectedSurfaceId(nextMapping.surfaces[0]?.id ?? null);
+    setCheckedSurfaceIds([]);
+    setMapTool('corner');
+    setMapHandle(null);
+    setMaskDrawing(false);
   }, [activeCue?.id]);
 
   const updateContainer = (containerId: string, patch: Partial<SceneContainer>, persist = true) => {
@@ -274,21 +490,32 @@ export const SceneBuilderPage: React.FC = () => {
     next[index] = { ...container, items: [...container.items, item] };
     setSelectedItemId(item.id);
     replaceDraft(next);
-    persistContainers(next);
+    commitDraft();
+  };
+
+  /** Pointer position on the wall; may be outside 0..1 when the pointer leaves the canvas. */
+  const toWallPoint = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return { x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height };
   };
 
   const getCanvasPoint = (clientX: number, clientY: number) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return null;
-    return {
-      x: clamp((clientX - rect.left) / rect.width),
-      y: clamp((clientY - rect.top) / rect.height),
-    };
+    const point = toWallPoint(clientX, clientY);
+    return point && { x: clamp(point.x), y: clamp(point.y) };
+  };
+
+  /** Pointer position inside the composition a container belongs to, undoing its surface's warp. */
+  const getContainerPoint = (containerId: string, clientX: number, clientY: number) => {
+    const point = toWallPoint(clientX, clientY);
+    const surface = surfaceOf(containerId);
+    if (!point || !surface) return point && { x: clamp(point.x), y: clamp(point.y) };
+    return projectPoint(computeHomography(surface.corners, IDENTITY_CORNERS), point);
   };
 
   const beginContainerDrag = (event: React.PointerEvent, container: SceneContainer) => {
     if (container.locked) return;
-    const point = getCanvasPoint(event.clientX, event.clientY);
+    const point = getContainerPoint(container.id, event.clientX, event.clientY);
     if (!point) return;
     event.preventDefault();
     event.stopPropagation();
@@ -307,7 +534,7 @@ export const SceneBuilderPage: React.FC = () => {
 
   const beginItemDrag = (event: React.PointerEvent, container: SceneContainer, item: SceneItem) => {
     if (container.locked) return;
-    const point = getCanvasPoint(event.clientX, event.clientY);
+    const point = getContainerPoint(container.id, event.clientX, event.clientY);
     if (!point) return;
     event.preventDefault();
     event.stopPropagation();
@@ -329,8 +556,19 @@ export const SceneBuilderPage: React.FC = () => {
 
   const moveDragged = (event: React.PointerEvent) => {
     const drag = dragRef.current;
-    const point = getCanvasPoint(event.clientX, event.clientY);
-    if (!drag || !point) return;
+    if (!drag) return;
+    if (drag.type === 'warp') {
+      const point = toWallPoint(event.clientX, event.clientY);
+      if (!point) return;
+      drag.origin ??= makeWarpable(drag.containerId, drag.itemId);
+      const next =
+        drag.origin &&
+        moveSurfaceHandle(drag.origin, { kind: 'corner', index: drag.index }, { x: point.x - drag.startX, y: point.y - drag.startY });
+      if (next) updateSurface(next.id, { corners: next.corners }, false);
+      return;
+    }
+    const point = getContainerPoint(drag.containerId, event.clientX, event.clientY);
+    if (!point) return;
     if (drag.type === 'container') {
       updateContainer(
         drag.containerId,
@@ -351,9 +589,11 @@ export const SceneBuilderPage: React.FC = () => {
   };
 
   const endDragged = () => {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
     dragRef.current = null;
-    persistContainers(containersRef.current);
+    if (drag.type === 'warp' && !drag.origin) return;
+    commitDraft();
   };
 
   const handleCanvasPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -370,16 +610,13 @@ export const SceneBuilderPage: React.FC = () => {
   };
 
   const handleCanvasPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const point = getCanvasPoint(event.clientX, event.clientY);
-    if (!point) return;
-    const mapDrag = mapDragRef.current;
-    if (mapDrag) {
-      const surface = mappingRef.current.surfaces.find((candidate) => candidate.id === mapDrag.surfaceId);
-      if (!surface) return;
-      const corners = surface.corners.map((corner, index) => index === mapDrag.cornerIndex ? point : corner) as SceneMappingSurface['corners'];
-      updateSurface(surface.id, { corners }, false);
+    // A corner drag that started in Compose continues after the switch to Map.
+    if (dragRef.current?.type === 'warp') {
+      moveDragged(event);
       return;
     }
+    const point = getCanvasPoint(event.clientX, event.clientY);
+    if (!point) return;
     if (builderMode === 'draw') {
       drawTo(point);
       return;
@@ -388,9 +625,8 @@ export const SceneBuilderPage: React.FC = () => {
   };
 
   const handleCanvasPointerUp = () => {
-    if (mapDragRef.current) {
-      mapDragRef.current = null;
-      persistMapping(mappingRef.current);
+    if (dragRef.current?.type === 'warp') {
+      endDragged();
       return;
     }
     if (builderMode === 'draw') {
@@ -400,45 +636,261 @@ export const SceneBuilderPage: React.FC = () => {
     if (builderMode === 'compose') endDragged();
   };
 
-  const uploadMedia = async (file: File) => {
+  const uploadFile = async (file: File): Promise<PaletteEntry | null> => {
+    const kind = mediaKindOf(file.name);
+    if (!kind) {
+      setNotice(`${file.name}: รองรับ PNG, JPG, WEBP, GIF, MP4, WEBM, MOV`);
+      return null;
+    }
     const body = new FormData();
     body.append('file', file);
-    const res = await fetch('/api/media/upload', { method: 'POST', body });
-    if (!res.ok) return;
-    const uploaded = (await res.json()) as { filename: string; url: string };
-    const kind: 'image' | 'video' = /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? 'video' : 'image';
-    setMediaAssets((items) => [
-      { filename: uploaded.filename, url: uploaded.url, kind, size: file.size, uploadedAt: Date.now() },
-      ...items,
-    ]);
-    addPaletteEntry({ kind, label: uploaded.filename, src: uploaded.url });
+    try {
+      const res = await fetch('/api/media/upload', { method: 'POST', body });
+      if (!res.ok) throw new Error(String(res.status));
+      const uploaded = (await res.json()) as { filename: string; url: string };
+      setMediaAssets((items) => [
+        { filename: uploaded.filename, url: uploaded.url, kind, size: file.size, uploadedAt: Date.now() },
+        ...items,
+      ]);
+      return { kind, label: file.name.replace(/\.[^.]+$/, ''), src: uploaded.url };
+    } catch {
+      setNotice(`${file.name}: อัปโหลดไม่สำเร็จ (ไฟล์ต้องไม่เกิน 250 MB)`);
+      return null;
+    }
   };
 
-  const addMappingSurface = () => {
-    const assigned = new Set(mappingRef.current.surfaces.flatMap((surface) => surface.containerIds));
-    const sourceIds = selectedContainerId
-      ? [selectedContainerId]
-      : containersRef.current.filter((container) => !assigned.has(container.id)).map((container) => container.id);
-    if (sourceIds.length === 0) {
-      window.alert('เพิ่มหรือเลือก Container อย่างน้อย 1 ชิ้นก่อนสร้าง Mapping Surface');
+  /** Adds an image/video as its own surface, ready to be warped. */
+  const addMediaSurface = async (entry: PaletteEntry, point?: { x: number; y: number }) => {
+    if (!entry.src || (entry.kind !== 'image' && entry.kind !== 'video')) return;
+    const { src, kind } = entry;
+    const frame = mappingRef.current.surfaces.find((surface) => surface.id === previewOptionsRef.current.selectedSurfaceId);
+    if (frame && !frame.locked && isEmptyFrame(frame) && (!point || isPointInPolygon(point, frame.corners))) {
+      updateSurface(frame.id, { src, mediaKind: kind, label: entry.label });
       return;
     }
+    const cueId = draftCueIdRef.current;
+    const aspect = await readAspect(src, kind);
+    if (aspect === null) setNotice(`${entry.label}: เบราว์เซอร์นี้เปิดไฟล์ไม่ได้ ลองแปลงเป็น MP4 (H.264) หรือ PNG`);
+    if (draftCueIdRef.current !== cueId) return; // another scene was opened meanwhile
+    // Step new surfaces aside so several imported files do not cover each other completely.
+    const shift = point ? 0 : (mappingRef.current.surfaces.length % 6) * 0.03;
     const surface: SceneMappingSurface = {
-      id: `surface-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      label: `Surface ${mappingRef.current.surfaces.length + 1}`,
-      containerIds: sourceIds,
-      corners: [
-        { x: 0.14, y: 0.14 },
-        { x: 0.86, y: 0.14 },
-        { x: 0.86, y: 0.86 },
-        { x: 0.14, y: 0.86 },
-      ],
+      id: makeId('surface'),
+      label: entry.label,
+      src,
+      mediaKind: kind,
+      containerIds: [],
+      corners: cornersForAspect(aspect ?? 16 / 9, point ?? { x: 0.5 + shift, y: 0.5 + shift }),
       visible: true,
       locked: false,
     };
-    const next = { ...mappingRef.current, surfaces: [...mappingRef.current.surfaces, surface] };
+    selectSurface(surface.id);
+    setMapTool('corner');
+    commitMapping({ ...mappingRef.current, surfaces: [...mappingRef.current.surfaces, surface] });
+  };
+
+  const importFiles = async (files: File[], point?: { x: number; y: number }) => {
+    setNotice('');
+    const asSurface = builderMode === 'map';
+    const cueId = draftCueIdRef.current;
+    for (const file of files) {
+      const entry = await uploadFile(file);
+      if (!entry) continue;
+      if (draftCueIdRef.current !== cueId) {
+        setNotice('เปลี่ยน Scene ระหว่างอัปโหลด — ไฟล์อยู่ใน Media library แล้ว');
+      } else if (asSurface) await addMediaSurface(entry, point);
+      else addPaletteEntry(entry, point);
+    }
+  };
+
+  const replaceSurfaceFile = async (surfaceId: string, file: File) => {
+    setNotice('');
+    const entry = await uploadFile(file);
+    if (entry) updateSurface(surfaceId, { src: entry.src, mediaKind: entry.kind as 'image' | 'video' });
+  };
+
+  /** Media library click / drop: a surface in Map mode, otherwise a prop in a container. */
+  const addMedia = (entry: PaletteEntry, point?: { x: number; y: number }) => {
+    if (builderMode === 'map' && entry.src) void addMediaSurface(entry, point);
+    else addPaletteEntry(entry, point);
+  };
+
+  const selectSurface = (surfaceId: string | null) => {
+    if (surfaceId === selectedSurfaceId) return;
+    if (maskDrawing) endMaskDrawing();
+    setSelectedSurfaceId(surfaceId);
+    setMapHandle(null);
+    const surface = mappingRef.current.surfaces.find((candidate) => candidate.id === surfaceId);
+    if (mapTool === 'mesh' && !surface?.mesh) setMapTool('corner');
+  };
+
+  const chooseMapTool = (tool: MapTool) => {
+    if (maskDrawing) endMaskDrawing();
+    setMapHandle(null);
+    setMapTool(tool);
+    if (tool === 'mesh' && selectedSurface?.containerIds.length === 0 && !selectedSurface.mesh && !selectedSurface.locked) {
+      updateSurface(selectedSurface.id, { mesh: createMesh(4, 4) });
+    }
+  };
+
+  const startMaskDrawing = () => {
+    if (!selectedSurface) return;
+    const previous = selectedSurface.mask;
+    maskBeforeDrawingRef.current = previous;
+    updateSurface(selectedSurface.id, { mask: { feather: previous?.feather ?? 0, invert: previous?.invert ?? false, points: [] } }, false);
+    setMapHandle(null);
+    setMaskDrawing(true);
+  };
+
+  const endMaskDrawing = () => {
+    setMaskDrawing(false);
+    const surface = mappingRef.current.surfaces.find((candidate) => candidate.id === selectedSurfaceId);
+    if (!surface) return;
+    if ((surface.mask?.points.length ?? 0) >= 3) commitDraft();
+    else {
+      updateSurface(surface.id, { mask: maskBeforeDrawingRef.current }, false);
+      persistDraft();
+    }
+  };
+
+  const addFrame = () => {
+    const shift = (mappingRef.current.surfaces.length % 6) * 0.03;
+    const frame: SceneMappingSurface = {
+      id: makeId('surface'),
+      label: `กรอบ ${mappingRef.current.surfaces.length + 1}`,
+      containerIds: [],
+      corners: cornersForAspect(16 / 9, { x: 0.5 + shift, y: 0.5 + shift }),
+      visible: true,
+      locked: false,
+    };
+    setBuilderMode('map');
+    selectSurface(frame.id);
+    commitMapping({ ...mappingRef.current, surfaces: [...mappingRef.current.surfaces, frame] });
+  };
+
+  const surfaceOf = (containerId: string) =>
+    mappingRef.current.surfaces.find((surface) => surface.containerIds.includes(containerId));
+
+  /**
+   * Turns a container (or one picture in it) into a surface at exactly the same place, so its corners
+   * can be pulled one by one. Changes the draft only; the caller commits.
+   */
+  const makeWarpable = (containerId: string, itemId?: string): SceneMappingSurface | null => {
+    const container = containersRef.current.find((candidate) => candidate.id === containerId);
+    const item = container?.items.find((candidate) => candidate.id === itemId);
+    if (!container || container.locked) return null;
+    const outer = surfaceOf(containerId);
+    let surface: SceneMappingSurface;
+    let nextContainers: SceneContainer[];
+    let surfaces = mappingRef.current.surfaces;
+    const base = { id: makeId('surface'), visible: true, locked: false, group: container.group };
+
+    if (item?.src && (item.kind === 'image' || item.kind === 'video')) {
+      surface = {
+        ...base,
+        label: item.label,
+        src: item.src,
+        mediaKind: item.kind,
+        opacity: item.opacity,
+        containerIds: [],
+        corners: itemCorners(container, item, aspects[item.src], outer?.corners),
+      };
+      const items = container.items.filter((candidate) => candidate.id !== item.id);
+      nextContainers = containersRef.current.flatMap((candidate) =>
+        candidate.id !== containerId ? candidate : items.length ? { ...candidate, items } : []
+      );
+      if (outer && items.length === 0) {
+        surfaces = surfaces.flatMap((candidate) => {
+          if (candidate.id !== outer.id) return candidate;
+          const containerIds = candidate.containerIds.filter((id) => id !== containerId);
+          return containerIds.length ? { ...candidate, containerIds } : [];
+        });
+      }
+    } else {
+      if (outer) return outer.locked ? null : outer;
+      const isEmpty = container.items.length === 0;
+      surface = { ...base, label: container.label, containerIds: isEmpty ? [] : [containerId], corners: containerCorners(container) };
+      // The container now fills its surface; items are placed relative to it, so nothing moves.
+      nextContainers = isEmpty
+        ? containersRef.current.filter((candidate) => candidate.id !== containerId)
+        : containersRef.current.map((candidate) =>
+            candidate.id === containerId ? { ...candidate, x: 0.5, y: 0.5, width: 1, height: 1 } : candidate
+          );
+    }
+    replaceDraft(nextContainers);
+    replaceMappingDraft({ ...mappingRef.current, surfaces: [...surfaces, surface] });
+    setSelectedItemId(null);
+    if (!nextContainers.some((candidate) => candidate.id === selectedContainerId)) setSelectedContainerId(nextContainers[0]?.id ?? null);
+    setBuilderMode('map');
     setSelectedSurfaceId(surface.id);
-    commitMapping(next);
+    setMapTool('corner');
+    return surface;
+  };
+
+  const warpNow = (containerId: string, itemId?: string) => {
+    const existed = mappingRef.current.surfaces.length;
+    const surface = makeWarpable(containerId, itemId);
+    if (!surface) return;
+    setBuilderMode('map');
+    selectSurface(surface.id);
+    if (mappingRef.current.surfaces.length !== existed || itemId) commitDraft();
+  };
+
+  const beginWarpDrag = (event: React.PointerEvent, index: number, containerId: string, itemId?: string) => {
+    const point = toWallPoint(event.clientX, event.clientY);
+    if (!point || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // The canvas keeps the pointer: this handle disappears when the first move turns it into a surface.
+    canvasRef.current?.setPointerCapture(event.pointerId);
+    dragRef.current = { type: 'warp', containerId, itemId, index, startX: point.x, startY: point.y, origin: null };
+  };
+
+  const addMappingSurface = () => {
+    const free = containersRef.current.filter((container) => !surfaceOf(container.id));
+    const container = free.find((candidate) => candidate.id === selectedContainerId) ?? free[0];
+    if (!container) {
+      setNotice('ทุก Container อยู่ใน Surface แล้ว — กด “สร้างกรอบเปล่า” หรือเพิ่ม Container ใหม่');
+      return;
+    }
+    warpNow(container.id);
+  };
+
+  const resetCorners = async (surface: SceneMappingSurface) => {
+    const aspect = surface.src && surface.mediaKind ? await readAspect(surface.src, surface.mediaKind) : null;
+    const center = {
+      x: surface.corners.reduce((sum, corner) => sum + corner.x, 0) / 4,
+      y: surface.corners.reduce((sum, corner) => sum + corner.y, 0) / 4,
+    };
+    updateSurface(surface.id, { corners: cornersForAspect(aspect ?? 16 / 9, center) });
+  };
+
+  const reorderSurface = (surfaceId: string, direction: 1 | -1) => {
+    const surfaces = [...mappingRef.current.surfaces];
+    const from = surfaces.findIndex((surface) => surface.id === surfaceId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= surfaces.length) return;
+    [surfaces[from], surfaces[to]] = [surfaces[to], surfaces[from]];
+    commitMapping({ ...mappingRef.current, surfaces });
+  };
+
+  const duplicateSurface = (surface: SceneMappingSurface) => {
+    const copy = structuredClone(translateSurface(surface, { x: 0.03, y: 0.03 }));
+    copy.id = makeId('surface');
+    copy.label = `${surface.label} (สำเนา)`;
+    copy.locked = false;
+    delete copy.group;
+    // A container can only be on one surface, so the copy gets its own.
+    const containerCopies = containersRef.current
+      .filter((container) => surface.containerIds.includes(container.id))
+      .map((container) => {
+        const { group: _group, ...rest } = structuredClone(container);
+        return { ...rest, id: makeId('container'), items: rest.items.map((item) => ({ ...item, id: makeId('item') })) };
+      });
+    copy.containerIds = containerCopies.map((container) => container.id);
+    if (containerCopies.length) replaceDraft([...containersRef.current, ...containerCopies]);
+    selectSurface(copy.id);
+    commitMapping({ ...mappingRef.current, surfaces: [...mappingRef.current.surfaces, copy] });
   };
 
   const updateSurface = (surfaceId: string, patch: Partial<SceneMappingSurface>, persist = true) => {
@@ -478,65 +930,75 @@ export const SceneBuilderPage: React.FC = () => {
     commitMapping(next);
   };
 
-  const saveFolder = () => {
-    const current = stateRef.current;
-    const name = folderName.trim();
-    if (!current || !name) return;
-    const folder: SceneFolder = {
-      id: `folder-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name,
-      containers: cloneContainers(containersRef.current),
-      mapping: cloneMapping(mappingRef.current),
-      updatedAt: Date.now(),
-    };
-    const nextScript = {
-      ...current.script,
-      cues: current.script.cues.map((candidate) =>
-        candidate.id === activeCue?.id
-          ? { ...candidate, sceneContainers: cloneContainers(containersRef.current), sceneMapping: cloneMapping(mappingRef.current) }
-          : candidate
-      ),
-      sceneFolders: [...(current.script.sceneFolders ?? []), folder],
-    };
-    setFolderName('');
-    setSelectedFolderId(folder.id);
-    void fetch('/api/script', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(nextScript),
+  /** Stores the ticked surfaces, or the whole scene, as a named group. */
+  const saveGroup = (name: string) => {
+    const scene: SceneDraft = { containers: containersRef.current, mapping: mappingRef.current };
+    const content = checkedIds.length > 0 ? extractGroup(scene, checkedIds) : untag(scene);
+    const folder: SceneFolder = { id: makeId('folder'), name, ...content, updatedAt: Date.now() };
+    // Tag what was stored, so it moves together and can be saved back into the group later.
+    const group = { instanceId: makeId('group'), folderId: folder.id };
+    const containerIds = new Set(content.containers.map((container) => container.id));
+    const surfaceIds = new Set(content.mapping.surfaces.map((surface) => surface.id));
+    replaceDraft(containersRef.current.map((container) => (containerIds.has(container.id) ? { ...container, group } : container)));
+    commitMapping({
+      ...mappingRef.current,
+      surfaces: mappingRef.current.surfaces.map((surface) => (surfaceIds.has(surface.id) ? { ...surface, group } : surface)),
     });
+    setCheckedSurfaceIds([]);
+    void updateScript((script) => ({ ...script, sceneFolders: [...(script.sceneFolders ?? []), folder] }));
   };
 
-  const loadFolder = () => {
-    const folder = sceneFolders.find((candidate) => candidate.id === selectedFolderId);
-    if (!folder) return;
-    const nextContainers = cloneContainers(folder.containers);
-    const nextMapping = cloneMapping(folder.mapping);
-    replaceDraft(nextContainers);
-    replaceMappingDraft(nextMapping);
-    setSelectedContainerId(nextContainers[0]?.id ?? null);
+  const insertGroup = (folder: SceneFolder, replaceScene = false) => {
+    const hasContent = containersRef.current.length > 0 || mappingRef.current.surfaces.length > 0;
+    if (replaceScene && hasContent && !window.confirm(`แทนที่ทุกอย่างในฉากนี้ด้วย “${folder.name}”?`)) return;
+    const copy = instantiateGroup(folder, makeId);
+    const base = replaceScene
+      ? { containers: [], mapping: EMPTY_MAPPING() }
+      : { containers: containersRef.current, mapping: mappingRef.current };
+    const firstSurface = copy.mapping.surfaces[0];
+    if (firstSurface) {
+      setBuilderMode('map');
+      selectSurface(firstSurface.id);
+      setMapTool('corner');
+    }
+    setSelectedContainerId(copy.containers[0]?.id ?? base.containers[0]?.id ?? null);
     setSelectedItemId(null);
-    setSelectedSurfaceId(nextMapping.surfaces[0]?.id ?? null);
-    persistScene(nextContainers, nextMapping);
-  };
-
-  const deleteFolder = () => {
-    const current = stateRef.current;
-    if (!current || !selectedFolderId) return;
-    const nextFolders = (current.script.sceneFolders ?? []).filter((folder) => folder.id !== selectedFolderId);
-    setSelectedFolderId('');
-    void fetch('/api/script', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...current.script, sceneFolders: nextFolders }),
+    replaceDraft([...base.containers, ...copy.containers]);
+    commitMapping({
+      surfaces: [...base.mapping.surfaces, ...copy.mapping.surfaces],
+      strokes: [...base.mapping.strokes, ...copy.mapping.strokes],
+      notes: [...base.mapping.notes, ...copy.mapping.notes],
     });
   };
 
-  const startCornerDrag = (event: React.PointerEvent, surface: SceneMappingSurface, cornerIndex: number) => {
-    if (surface.locked) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setSelectedSurfaceId(surface.id);
-    mapDragRef.current = { surfaceId: surface.id, cornerIndex };
+  /** Writes this scene's version of a group back to its slot. Copies in other scenes stay as they are. */
+  const updateGroup = (folder: SceneFolder) => {
+    const tags = [...containersRef.current, ...mappingRef.current.surfaces].flatMap((entry) =>
+      entry.group?.folderId === folder.id ? entry.group : []
+    );
+    const tag = tags.find((candidate) => candidate.instanceId === selectedSurface?.group?.instanceId) ?? tags.at(-1);
+    if (!tag || !window.confirm(`บันทึกทับ Group “${folder.name}” ด้วยของที่ปรับใน Scene นี้?`)) return;
+    const content = extractInstance({ containers: containersRef.current, mapping: mappingRef.current }, tag.instanceId);
+    updateFolder(folder.id, (stored) => ({
+      ...stored,
+      containers: content.containers,
+      mapping: { ...stored.mapping, surfaces: content.mapping.surfaces },
+      updatedAt: Date.now(),
+    }));
+  };
+
+  const updateFolder = (folderId: string, change: (folder: SceneFolder) => SceneFolder) =>
+    void updateScript((script) => ({
+      ...script,
+      sceneFolders: (script.sceneFolders ?? []).map((folder) => (folder.id === folderId ? change(folder) : folder)),
+    }));
+
+  const deleteGroup = (folder: SceneFolder) => {
+    if (!window.confirm(`ลบ Group “${folder.name}”? ภาพที่ใส่ใน Scene ไปแล้วจะยังอยู่`)) return;
+    void updateScript((script) => ({
+      ...script,
+      sceneFolders: (script.sceneFolders ?? []).filter((candidate) => candidate.id !== folder.id),
+    }));
   };
 
   const startDrawing = (point: { x: number; y: number }) => {
@@ -569,15 +1031,22 @@ export const SceneBuilderPage: React.FC = () => {
   const endDrawing = () => {
     if (!strokeIdRef.current) return;
     strokeIdRef.current = null;
-    persistMapping(mappingRef.current);
+    commitDraft();
   };
 
   const clearDrawing = () => commitMapping({ ...mappingRef.current, strokes: [], notes: [] });
 
   const updateGhostLink = (patch: Partial<GhostArcadeCueLink>) => {
     if (!activeCue) return;
-    const previous = activeCue.ghostArcadeLink ?? OSC_DEFAULT;
-    void saveCue({ ...activeCue, ghostArcadeLink: { ...previous, ...patch, port: 8000 } });
+    const cueId = activeCue.id;
+    void updateScript((script) => ({
+      ...script,
+      cues: script.cues.map((cue) =>
+        cue.id === cueId
+          ? { ...cue, ghostArcadeLink: { ...OSC_DEFAULT, ...cue.ghostArcadeLink, ...patch, port: 8000 } }
+          : cue
+      ),
+    }));
   };
 
   if (!state || !activeCue) {
@@ -587,7 +1056,7 @@ export const SceneBuilderPage: React.FC = () => {
   const ghostLink = { ...OSC_DEFAULT, ...activeCue.ghostArcadeLink, port: 8000 };
 
   return (
-    <div className="obs-theme min-h-screen text-[#e6e9f0] flex flex-col">
+    <div className="obs-theme min-h-screen xl:h-screen text-[#e6e9f0] flex flex-col">
       <header className="h-12 shrink-0 px-4 bg-[#21242d] border-b border-[#111318] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <a href="/operator" className="obs-btn rounded px-2 py-1 text-[11px] flex items-center gap-1.5" title="กลับหน้า Operator">
@@ -598,12 +1067,19 @@ export const SceneBuilderPage: React.FC = () => {
             <div className="text-[10px] text-[#98a0b3] truncate">Container + props สำหรับ Wall Projector • บันทึกลง Cue โดยตรง</div>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+          {saveStatus === 'error' ? (
+            <button onClick={savePendingScenes} className="text-[10px] rounded px-2 py-1 border bg-red-950/60 border-red-700/60 text-red-200">บันทึกไม่สำเร็จ • ลองใหม่</button>
+          ) : (
+            <span className="text-[10px] text-[#98a0b3]">{saveStatus === 'saving' ? 'กำลังบันทึก…' : 'บันทึกแล้ว'}</span>
+          )}
         <span className={`text-[10px] font-mono rounded px-2 py-1 border ${connected ? 'border-emerald-700/60 bg-emerald-950/60 text-emerald-300' : 'border-red-700/60 bg-red-950/60 text-red-300'}`}>
           {connected ? 'STAGE SERVER ONLINE' : 'OFFLINE'}
         </span>
+        </div>
       </header>
 
-      <main className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[230px_minmax(0,1fr)_285px] gap-px bg-[#12141a]">
+      <main className="flex-1 min-h-0 grid grid-cols-1 xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_285px] gap-px bg-[#12141a]">
         <aside className="bg-[#20232d] p-3 space-y-4 overflow-y-auto">
           <section>
             <div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3] mb-2">Cue / Scene</div>
@@ -612,8 +1088,21 @@ export const SceneBuilderPage: React.FC = () => {
             </select>
           </section>
 
-          <section className="space-y-2">
-            <div className="flex items-center justify-between"><div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3]">Containers</div><button onClick={addContainer} className="obs-btn-primary rounded px-2 py-1 text-[10px] font-bold flex items-center gap-1"><Plus className="w-3 h-3" /> New</button></div>
+          <SceneGroupShelf
+            folders={sceneFolders}
+            checkedCount={checkedIds.length}
+            canSave={containers.length + mapping.surfaces.length + mapping.strokes.length + mapping.notes.length > 0}
+            usedFolderIds={usedFolderIds}
+            onSave={saveGroup}
+            onInsert={(folder) => insertGroup(folder)}
+            onReplaceScene={(folder) => insertGroup(folder, true)}
+            onUpdate={updateGroup}
+            onRename={(folder, name) => updateFolder(folder.id, (stored) => ({ ...stored, name }))}
+            onDelete={deleteGroup}
+          />
+
+          <section className="space-y-2 border-t border-[#363b49] pt-3">
+            <div className="flex items-center justify-between"><div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3]">Containers</div><button onClick={builderMode === 'map' ? addFrame : addContainer} className="obs-btn-primary rounded px-2 py-1 text-[10px] font-bold flex items-center gap-1"><Plus className="w-3 h-3" /> New</button></div>
             {containers.length === 0 && <div className="text-[11px] leading-relaxed text-[#98a0b3] border border-dashed border-[#3d4353] rounded p-2.5">เริ่มจากกด New หรือ ลาก prop ลงผืนฉาก ระบบจะสร้าง Foreground container ให้เอง</div>}
             {containers.map((container) => (
               <button key={container.id} onClick={() => { setSelectedContainerId(container.id); setSelectedItemId(null); }} className={`w-full text-left rounded border px-2.5 py-2 transition-colors ${selectedContainerId === container.id ? 'bg-[#283f76] border-[#4e7cf5]' : 'bg-[#191c23] border-[#363b49] hover:bg-[#292d38]'}`}>
@@ -626,7 +1115,7 @@ export const SceneBuilderPage: React.FC = () => {
           <section className="space-y-2">
             <div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3]">Props — drag to scene</div>
             {palette.slice(0, 2).map((entry) => <PaletteButton key={entry.kind} entry={entry} onAdd={() => addPaletteEntry(entry)} />)}
-            <label className="obs-btn rounded w-full cursor-pointer px-2.5 py-2 text-[10.5px] flex items-center gap-2"><Upload className="w-3.5 h-3.5 text-emerald-300" /> Upload image/video<input type="file" accept="image/*,video/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadMedia(file); }} /></label>
+            <label className="obs-btn rounded w-full cursor-pointer px-2.5 py-2 text-[10.5px] flex items-center gap-2"><Upload className="w-3.5 h-3.5 text-emerald-300" /> Upload image/video<input type="file" accept="image/*,video/*" className="hidden" multiple onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ''; void importFiles(files); }} /></label>
           </section>
 
           <section className="space-y-2 border-t border-[#363b49] pt-3">
@@ -646,35 +1135,31 @@ export const SceneBuilderPage: React.FC = () => {
               <button onClick={() => setMediaDisplay('compact')} className="w-full border border-dashed border-[#3d4353] rounded p-2 text-[10px] text-[#98a0b3]">คลังสื่อถูกพับอยู่ • กดเพื่อเปิด</button>
             ) : mediaDisplay === 'compact' ? (
               <div className="grid grid-cols-3 gap-1.5">
-                {palette.slice(2).map((entry) => <MediaTile key={`${entry.kind}-${entry.src}`} entry={entry} compact onAdd={() => addPaletteEntry(entry)} />)}
+                {palette.slice(2).map((entry) => <MediaTile key={`${entry.kind}-${entry.src}`} entry={entry} compact onAdd={() => addMedia(entry)} />)}
               </div>
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                {palette.slice(2).map((entry) => <MediaTile key={`${entry.kind}-${entry.src}`} entry={entry} onAdd={() => addPaletteEntry(entry)} />)}
+                {palette.slice(2).map((entry) => <MediaTile key={`${entry.kind}-${entry.src}`} entry={entry} onAdd={() => addMedia(entry)} />)}
               </div>
             )}
           </section>
-
-          <section className="space-y-2 border-t border-[#363b49] pt-3">
-            <div className="text-[10px] uppercase font-mono tracking-[.18em] text-[#98a0b3]">Scene folders</div>
-            <div className="flex gap-1">
-              <input value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="ชื่อชุดฉาก" className="obs-input min-w-0 flex-1 rounded px-2 py-1.5 text-[10px]" />
-              <button onClick={saveFolder} disabled={!folderName.trim()} className="obs-btn-primary rounded px-2 text-[10px] disabled:opacity-40" title="บันทึก Containers + Mapping ชุดนี้เป็น Folder"><FolderPlus className="w-3.5 h-3.5" /></button>
-            </div>
-            <select value={selectedFolderId} onChange={(event) => setSelectedFolderId(event.target.value)} className="obs-input w-full rounded px-2 py-1.5 text-[10px]">
-              <option value="">-- เลือก Scene Folder --</option>
-              {sceneFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-            </select>
-            <div className="grid grid-cols-2 gap-1">
-              <button onClick={loadFolder} disabled={!selectedFolderId} className="obs-btn rounded py-1.5 text-[10px] disabled:opacity-40 flex justify-center items-center gap-1"><FolderOpen className="w-3 h-3 text-sky-300" /> ใช้กับ Cue นี้</button>
-              <button onClick={deleteFolder} disabled={!selectedFolderId} className="rounded py-1.5 text-[10px] disabled:opacity-40 bg-red-950/60 border border-red-800/60 text-red-200 flex justify-center items-center gap-1"><Trash2 className="w-3 h-3" /> ลบ Folder</button>
-            </div>
-          </section>
         </aside>
 
-        <section className="min-h-[520px] bg-[#14171d] flex flex-col p-4 md:p-7">
+        <section className="min-h-[520px] xl:min-h-0 xl:overflow-y-auto bg-[#14171d] flex flex-col p-4 md:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px]">
             <div><span className="text-[#98a0b3]">Editing</span> <span className="font-semibold text-white">{activeCue.title}</span></div>
+            <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => stepHistory('undo')} title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" className="obs-btn rounded p-1.5"><Undo2 className="w-3.5 h-3.5" /></button>
+            <button onClick={() => stepHistory('redo')} title="ทำอีกครั้ง (Ctrl+Shift+Z)" aria-label="ทำอีกครั้ง" className="obs-btn rounded p-1.5"><Redo2 className="w-3.5 h-3.5" /></button>
+            <button
+              onClick={() => { setAlign(!align); if (!align) setBuilderMode('map'); }}
+              aria-pressed={align}
+              title="ให้โปรเจคเตอร์กำแพงฉายเฉพาะฉากนี้บนพื้นดำพร้อมเส้นนำ ไม่ว่า Cue ไหนกำลัง Live"
+              className={`rounded px-2 py-1.5 text-[10px] font-semibold flex items-center gap-1 border ${align ? 'bg-amber-500 border-amber-300 text-black' : 'obs-btn'}`}
+            >
+              <Projector className="w-3.5 h-3.5" /> {align ? 'กำลัง Align • กดเพื่อปิด' : 'Align บนจอจริง'}
+            </button>
+            <button onClick={() => setTestPattern(!testPattern)} aria-pressed={testPattern} title="แสดงตารางเทสต์แทนภาพจริงระหว่าง Align" className={`rounded px-2 py-1.5 text-[10px] flex items-center gap-1 border ${testPattern ? 'bg-[#2f5cd4] border-[#4e7cf5] text-white' : 'obs-btn'}`}><Grid3x3 className="w-3.5 h-3.5" /> ตารางเทสต์</button>
             <div className="flex items-center gap-1 bg-[#1a1d24] border border-[#363b49] rounded p-0.5">
               {([
                 ['compose', Box, 'Compose'],
@@ -684,34 +1169,56 @@ export const SceneBuilderPage: React.FC = () => {
                 <button key={id} onClick={() => setBuilderMode(id)} className={`px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 ${builderMode === id ? 'bg-[#2f5cd4] text-white' : 'text-[#98a0b3] hover:text-white'}`}><Icon className="w-3.5 h-3.5" />{label}</button>
               ))}
             </div>
+            </div>
           </div>
+          {align && (
+            <div role="status" className="mb-2 rounded border border-amber-500/60 bg-amber-950/50 px-3 py-1.5 text-[11px] text-amber-200">
+              {state.clients.walls > 0
+                ? 'จอกำแพงกำลังแสดงหน้า Align แทนโชว์จริง — ปิดก่อนเริ่มแสดง'
+                : 'ยังไม่มีหน้า /wall เปิดอยู่ — เปิด /wall บนโปรเจคเตอร์เพื่อเห็นเส้นนำ'}
+            </div>
+          )}
+          {notice && (
+            <div role="alert" className="mb-2 rounded border border-red-700/60 bg-red-950/50 px-3 py-1.5 text-[11px] text-red-200 flex justify-between gap-3">
+              <span>{notice}</span><button onClick={() => setNotice('')} className="underline shrink-0">ปิด</button>
+            </div>
+          )}
           <div className="mb-3 text-[10px] text-[#98a0b3] min-h-4">
-            {builderMode === 'compose' && 'Compose: ลากกรอบ Container หรือ prop เพื่อจัดวางก่อนนำไป Mapping'}
-            {builderMode === 'map' && 'Map: เลือก Surface แล้วลาก 4 จุดให้พอดีกับหน้าวัตถุจริง — ภาพบน Wall อัปเดตทันที'}
+            {builderMode === 'compose' && 'Compose: ลากตัวกรอบ = ย้าย • ลากจุดกลมที่มุม = ดึงเฉพาะมุมนั้น (ฟ้า = กรอบ, ส้ม = รูปที่เลือก)'}
+            {builderMode === 'map' && 'Map: ลากไฟล์มาวาง แล้วดึงมุมให้ตรงวัตถุจริง — จอกำแพงขยับตามทันที'}
             {builderMode === 'draw' && `Draw: ${drawTool === 'pen' ? 'วาดลงบนผืนฉากเดียวกัน (ไม่สร้าง layer)' : 'คลิกผืนฉากเพื่อวางข้อความ'}`}
           </div>
           <div
             ref={canvasRef}
-            className="relative w-full max-w-[1280px] mx-auto my-auto aspect-video bg-gradient-to-br from-[#092634] via-[#12536a] to-[#132334] border border-[#4e6574] shadow-[0_25px_90px_rgba(0,0,0,.55)] overflow-hidden touch-none"
+            className="relative w-full max-w-[1280px] mx-auto my-auto aspect-video bg-gradient-to-br from-[#092634] via-[#12536a] to-[#132334] border border-[#4e6574] shadow-[0_25px_90px_rgba(0,0,0,.55)] touch-none"
             onPointerMove={handleCanvasPointerMove}
             onPointerUp={handleCanvasPointerUp}
             onPointerCancel={handleCanvasPointerUp}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
+              const files = [...event.dataTransfer.files];
+              if (files.length > 0) {
+                void importFiles(files, getCanvasPoint(event.clientX, event.clientY) ?? undefined);
+                return;
+              }
               const raw = event.dataTransfer.getData('application/x-mekong-scene');
               if (!raw) return;
               try {
                 const entry = JSON.parse(raw) as PaletteEntry;
                 const point = getCanvasPoint(event.clientX, event.clientY);
-                addPaletteEntry(entry, point ?? undefined);
+                addMedia(entry, point ?? undefined);
               } catch { /* invalid drag payload */ }
             }}
             onPointerDown={handleCanvasPointerDown}
           >
+            <div className="absolute inset-0 overflow-hidden">
             <div aria-hidden="true" className={`absolute inset-0 ${builderMode === 'map' ? 'opacity-20' : 'opacity-35'}`} style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px)', backgroundSize: '8.333% 11.111%' }} />
-            <SceneLayersOverlay containers={containers} mapping={mapping} />
-            {builderMode === 'compose' && containers.filter((container) => container.visible !== false).map((container) => (
+            <SceneLayersOverlay containers={containers} mapping={mapping} testPattern={testPattern} showEmptyFrames />
+            </div>
+            {builderMode === 'compose' && containers.filter((container) => container.visible !== false).map((container) => {
+              const surface = mapping.surfaces.find((candidate) => candidate.containerIds.includes(container.id));
+              const frame = (
               <div
                 key={container.id}
                 className={`absolute border-2 ${selectedContainerId === container.id ? 'border-sky-300 shadow-[0_0_0_1px_rgba(56,189,248,.5)]' : 'border-white/35'} ${container.locked ? 'cursor-not-allowed' : 'cursor-move'}`}
@@ -729,33 +1236,44 @@ export const SceneBuilderPage: React.FC = () => {
                   />
                 ))}
               </div>
-            ))}
+              );
+              return surface ? <SurfaceSpace key={container.id} corners={surface.corners}>{frame}</SurfaceSpace> : frame;
+            })}
+            {builderMode === 'compose' && selectedContainer && !selectedContainer.locked && selectedContainer.visible !== false && (() => {
+              const surface = mapping.surfaces.find((candidate) => candidate.containerIds.includes(selectedContainer.id));
+              const picture = selectedItem?.src && selectedItem.visible !== false ? selectedItem : null;
+              const corners = picture
+                ? itemCorners(selectedContainer, picture, aspects[picture.src!], surface?.corners)
+                : surface?.corners ?? containerCorners(selectedContainer);
+              return corners.map((corner, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={`ดึงมุม ${['TL', 'TR', 'BR', 'BL'][index]}`}
+                  title="ลากเพื่อดึงเฉพาะมุมนี้"
+                  onPointerDown={(event) => beginWarpDrag(event, index, selectedContainer.id, picture?.id)}
+                  className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-white shadow touch-none cursor-grab active:cursor-grabbing ${picture ? 'bg-amber-500' : 'bg-sky-500'}`}
+                  style={{ left: `${corner.x * 100}%`, top: `${corner.y * 100}%` }}
+                />
+              ));
+            })()}
             {builderMode === 'map' && (
-              <>
-                <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" viewBox="0 0 1 1" preserveAspectRatio="none">
-                  {mapping.surfaces.map((surface) => (
-                    <polygon
-                      key={surface.id}
-                      points={surface.corners.map((corner) => `${corner.x},${corner.y}`).join(' ')}
-                      fill={surface.id === selectedSurfaceId ? 'rgba(59,130,246,.16)' : 'rgba(148,163,184,.08)'}
-                      stroke={surface.id === selectedSurfaceId ? '#60a5fa' : 'rgba(226,232,240,.72)'}
-                      strokeWidth="0.004"
-                      strokeDasharray={surface.locked ? '0' : '0.015 0.012'}
-                    />
-                  ))}
-                </svg>
-                {mapping.surfaces.map((surface) => (
-                  <React.Fragment key={`handles-${surface.id}`}>
-                    <button onPointerDown={(event) => startCornerDrag(event, surface, 0)} onClick={() => setSelectedSurfaceId(surface.id)} className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 shadow ${surface.id === selectedSurfaceId ? 'bg-sky-400 border-white' : 'bg-slate-700 border-slate-200'} ${surface.locked ? 'cursor-not-allowed opacity-65' : 'cursor-grab active:cursor-grabbing'}`} style={{ left: `${surface.corners[0].x * 100}%`, top: `${surface.corners[0].y * 100}%` }} aria-label={`${surface.label} top-left corner`} />
-                    <button onPointerDown={(event) => startCornerDrag(event, surface, 1)} onClick={() => setSelectedSurfaceId(surface.id)} className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 shadow ${surface.id === selectedSurfaceId ? 'bg-sky-400 border-white' : 'bg-slate-700 border-slate-200'} ${surface.locked ? 'cursor-not-allowed opacity-65' : 'cursor-grab active:cursor-grabbing'}`} style={{ left: `${surface.corners[1].x * 100}%`, top: `${surface.corners[1].y * 100}%` }} aria-label={`${surface.label} top-right corner`} />
-                    <button onPointerDown={(event) => startCornerDrag(event, surface, 2)} onClick={() => setSelectedSurfaceId(surface.id)} className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 shadow ${surface.id === selectedSurfaceId ? 'bg-sky-400 border-white' : 'bg-slate-700 border-slate-200'} ${surface.locked ? 'cursor-not-allowed opacity-65' : 'cursor-grab active:cursor-grabbing'}`} style={{ left: `${surface.corners[2].x * 100}%`, top: `${surface.corners[2].y * 100}%` }} aria-label={`${surface.label} bottom-right corner`} />
-                    <button onPointerDown={(event) => startCornerDrag(event, surface, 3)} onClick={() => setSelectedSurfaceId(surface.id)} className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 shadow ${surface.id === selectedSurfaceId ? 'bg-sky-400 border-white' : 'bg-slate-700 border-slate-200'} ${surface.locked ? 'cursor-not-allowed opacity-65' : 'cursor-grab active:cursor-grabbing'}`} style={{ left: `${surface.corners[3].x * 100}%`, top: `${surface.corners[3].y * 100}%` }} aria-label={`${surface.label} bottom-left corner`} />
-                    <button onClick={() => setSelectedSurfaceId(surface.id)} className="absolute z-20 -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-950/90 border border-sky-400/70 rounded text-[9px] font-mono text-sky-100" style={{ left: `${((surface.corners[0].x + surface.corners[1].x) / 2) * 100}%`, top: `${((surface.corners[0].y + surface.corners[1].y) / 2) * 100}%` }}>{surface.label}</button>
-                  </React.Fragment>
-                ))}
-              </>
+              <MappingHandles
+                surfaces={mapping.surfaces}
+                selectedId={selectedSurfaceId}
+                tool={mapTool}
+                handle={mapHandle}
+                maskDrawing={maskDrawing}
+                moveGroup={moveGroup}
+                toPoint={toWallPoint}
+                onSelect={selectSurface}
+                onHandle={setMapHandle}
+                onMaskDrawing={(drawing) => (drawing ? startMaskDrawing() : endMaskDrawing())}
+                onDraft={(surfaces) => replaceMappingDraft({ ...mappingRef.current, surfaces })}
+                onCommit={commitDraft}
+              />
             )}
-            <div className="absolute left-2 bottom-2 text-[9px] font-mono text-white/85 bg-black/55 rounded px-1.5 py-1">WALL • 16:9 • {builderMode.toUpperCase()} • live output preview</div>
+            <div className="absolute left-2 bottom-2 pointer-events-none text-[9px] font-mono text-white/85 bg-black/55 rounded px-1.5 py-1">WALL • 16:9 • {builderMode.toUpperCase()} • live output preview</div>
           </div>
         </section>
 
@@ -766,11 +1284,27 @@ export const SceneBuilderPage: React.FC = () => {
               <MappingInspector
                 surfaces={mapping.surfaces}
                 containers={containers}
-                selectedSurface={selectedSurface}
-                onAdd={addMappingSurface}
-                onSelect={setSelectedSurfaceId}
+                media={mediaAssets}
+                selected={selectedSurface}
+                checkedIds={checkedIds}
+                tool={mapTool}
+                maskDrawing={maskDrawing}
+                moveGroup={moveGroup}
+                groupName={groupName}
+                onChecked={setCheckedSurfaceIds}
+                onSelect={selectSurface}
+                onTool={chooseMapTool}
+                onMaskDrawing={(drawing) => (drawing ? startMaskDrawing() : endMaskDrawing())}
+                onMoveGroup={setMoveGroup}
+                onImport={(files) => void importFiles(files)}
+                onReplaceUpload={(file) => selectedSurface && void replaceSurfaceFile(selectedSurface.id, file)}
+                onAddFrame={addFrame}
+                onAddFromContainer={addMappingSurface}
                 onChange={(patch) => selectedSurface && updateSurface(selectedSurface.id, patch)}
                 onSetContainer={(containerId, included) => selectedSurface && setSurfaceContainer(selectedSurface.id, containerId, included)}
+                onResetCorners={() => selectedSurface && void resetCorners(selectedSurface)}
+                onReorder={(direction) => selectedSurface && reorderSurface(selectedSurface.id, direction)}
+                onDuplicate={() => selectedSurface && duplicateSurface(selectedSurface)}
                 onDelete={() => selectedSurface && removeSurface(selectedSurface.id)}
               />
             ) : builderMode === 'draw' ? (
@@ -788,9 +1322,9 @@ export const SceneBuilderPage: React.FC = () => {
                 onClear={clearDrawing}
               />
             ) : selectedItem && selectedContainer ? (
-              <ItemInspector item={selectedItem} onChange={(patch) => updateItem(selectedContainer.id, selectedItem.id, patch)} onDelete={() => { const next = containersRef.current.map((container) => container.id === selectedContainer.id ? { ...container, items: container.items.filter((item) => item.id !== selectedItem.id) } : container); setSelectedItemId(null); commitContainers(next); }} />
+              <ItemInspector item={selectedItem} onWarp={() => warpNow(selectedContainer.id, selectedItem.id)} onChange={(patch) => updateItem(selectedContainer.id, selectedItem.id, patch)} onDelete={() => { const next = containersRef.current.map((container) => container.id === selectedContainer.id ? { ...container, items: container.items.filter((item) => item.id !== selectedItem.id) } : container); setSelectedItemId(null); commitContainers(next); }} />
             ) : selectedContainer ? (
-              <ContainerInspector container={selectedContainer} onChange={(patch) => updateContainer(selectedContainer.id, patch)} onDelete={() => { const next = containersRef.current.filter((container) => container.id !== selectedContainer.id); setSelectedContainerId(next[0]?.id ?? null); commitContainers(next); }} />
+              <ContainerInspector container={selectedContainer} onWarp={() => warpNow(selectedContainer.id)} onChange={(patch) => updateContainer(selectedContainer.id, patch)} onDelete={() => { const next = containersRef.current.filter((container) => container.id !== selectedContainer.id); setSelectedContainerId(next[0]?.id ?? null); commitContainers(next); }} />
             ) : <div className="text-[11px] text-[#98a0b3] border border-dashed border-[#3d4353] rounded p-3">เลือก container หรือ prop เพื่อปรับแต่ง</div>}
           </section>
 
@@ -834,7 +1368,7 @@ const MediaTile: React.FC<{ entry: PaletteEntry; compact?: boolean; onAdd: () =>
         onDragStart={(event) => { event.dataTransfer.setData('application/x-mekong-scene', JSON.stringify(entry)); event.dataTransfer.effectAllowed = 'copy'; }}
         onClick={onAdd}
         className={`w-full text-left ${compact ? 'h-full' : 'flex gap-2 p-1.5 items-center'}`}
-        title="คลิกเพื่อเพิ่มลง Container หรือ ลากไปวางบนฉาก"
+        title={`${entry.label} — คลิกเพื่อเพิ่ม หรือ ลากไปวางบนฉาก`}
       >
         <span className={`relative shrink-0 overflow-hidden bg-[#0b0d12] grid place-items-center ${compact ? 'absolute inset-0' : 'w-14 h-11 rounded'}`}>
           {entry.kind === 'image' && entry.src ? <img src={entry.src} alt="" className="w-full h-full object-cover" /> : <Video className="w-5 h-5 text-violet-300" />}
@@ -848,45 +1382,6 @@ const MediaTile: React.FC<{ entry: PaletteEntry; compact?: boolean; onAdd: () =>
     </div>
   );
 };
-
-const MappingInspector: React.FC<{
-  surfaces: SceneMappingSurface[];
-  containers: SceneContainer[];
-  selectedSurface: SceneMappingSurface | null;
-  onAdd: () => void;
-  onSelect: (id: string) => void;
-  onChange: (patch: Partial<SceneMappingSurface>) => void;
-  onSetContainer: (id: string, included: boolean) => void;
-  onDelete: () => void;
-}> = ({ surfaces, containers, selectedSurface, onAdd, onSelect, onChange, onSetContainer, onDelete }) => (
-  <div className="space-y-3">
-    <button onClick={onAdd} className="obs-btn-primary w-full rounded py-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5"><Plus className="w-3.5 h-3.5" /> New 4-corner surface</button>
-    {surfaces.length === 0 && <div className="text-[11px] leading-relaxed text-[#98a0b3] border border-dashed border-[#3d4353] rounded p-3">เลือก Container ทางซ้าย แล้วกด New 4-corner surface เพื่อสร้างหน้าสำหรับ mapping</div>}
-    <div className="space-y-1 max-h-36 overflow-y-auto">
-      {surfaces.map((surface) => <button key={surface.id} onClick={() => onSelect(surface.id)} className={`w-full text-left rounded border px-2 py-1.5 text-[10px] flex items-center justify-between ${surface.id === selectedSurface?.id ? 'bg-[#283f76] border-[#4e7cf5] text-white' : 'border-[#363b49] bg-[#191c23] text-[#c7cddb]'}`}><span className="truncate">{surface.label}</span><span className="text-[9px] text-[#98a0b3]">{surface.containerIds.length} containers</span></button>)}
-    </div>
-    {selectedSurface && (
-      <div className="space-y-3 bg-[#191c23] border border-[#363b49] rounded p-3">
-        <label className="block text-[10px] text-[#98a0b3]">Surface name<input value={selectedSurface.label} onChange={(event) => onChange({ label: event.target.value })} className="obs-input mt-1 w-full rounded px-2 py-1.5 text-[11px]" /></label>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button onClick={() => onChange({ visible: selectedSurface.visible === false })} className="obs-btn rounded py-1.5 text-[10px] flex items-center justify-center gap-1">{selectedSurface.visible === false ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}{selectedSurface.visible === false ? 'Show' : 'Hide'}</button>
-          <button onClick={() => onChange({ locked: !selectedSurface.locked })} className="obs-btn rounded py-1.5 text-[10px] flex items-center justify-center gap-1">{selectedSurface.locked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}{selectedSurface.locked ? 'Unlock' : 'Lock'}</button>
-        </div>
-        <div>
-          <div className="text-[10px] text-[#98a0b3] mb-1.5">Compose these Containers</div>
-          <div className="max-h-40 overflow-y-auto space-y-1">
-            {containers.map((container) => {
-              const checked = selectedSurface.containerIds.includes(container.id);
-              return <label key={container.id} className="flex items-center gap-2 rounded bg-[#15171d] px-2 py-1.5 text-[10px] cursor-pointer"><input type="checkbox" checked={checked} onChange={(event) => onSetContainer(container.id, event.target.checked)} className="accent-[#4e7cf5]" /><span className="truncate">{container.label}</span></label>;
-            })}
-          </div>
-        </div>
-        <div className="text-[9.5px] leading-relaxed text-sky-200 bg-sky-950/40 border border-sky-800/50 rounded px-2 py-1.5">ลากจุด TL / TR / BR / BL บนผืนฉากเพื่อแก้ perspective แบบ real-time. Container หนึ่งอยู่ได้ใน Surface เดียว เพื่อผลฉายไม่ซ้ำซ้อน</div>
-        <button onClick={onDelete} className="w-full rounded py-1.5 text-[10px] bg-red-950/70 border border-red-700/60 text-red-200 flex items-center justify-center gap-1"><Trash2 className="w-3 h-3" /> Delete surface</button>
-      </div>
-    )}
-  </div>
-);
 
 const DrawInspector: React.FC<{
   tool: DrawTool;
@@ -917,8 +1412,9 @@ const RangeRow: React.FC<{ label: string; value: number; min?: number; max?: num
   <label className="block text-[10px] text-[#98a0b3]">{label}<span className="float-right font-mono text-sky-300">{value.toFixed(step < 1 ? 2 : 0)}</span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full mt-1 accent-[#4e7cf5]" /></label>
 );
 
-const ContainerInspector: React.FC<{ container: SceneContainer; onChange: (patch: Partial<SceneContainer>) => void; onDelete: () => void }> = ({ container, onChange, onDelete }) => (
+const ContainerInspector: React.FC<{ container: SceneContainer; onChange: (patch: Partial<SceneContainer>) => void; onWarp: () => void; onDelete: () => void }> = ({ container, onChange, onWarp, onDelete }) => (
   <div className="space-y-3 bg-[#191c23] border border-[#363b49] rounded p-3">
+    <button onClick={onWarp} disabled={container.locked} className="obs-btn-primary w-full rounded py-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"><Grid3x3 className="w-3.5 h-3.5" /> ปรับมุม / Mask</button>
     <label className="block text-[10px] text-[#98a0b3]">Name<input value={container.label} onChange={(event) => onChange({ label: event.target.value })} className="obs-input mt-1 w-full rounded px-2 py-1.5 text-[11px]" /></label>
     <RangeRow label="X position" value={container.x} onChange={(x) => onChange({ x })} />
     <RangeRow label="Y position" value={container.y} onChange={(y) => onChange({ y })} />
@@ -929,8 +1425,9 @@ const ContainerInspector: React.FC<{ container: SceneContainer; onChange: (patch
   </div>
 );
 
-const ItemInspector: React.FC<{ item: SceneItem; onChange: (patch: Partial<SceneItem>) => void; onDelete: () => void }> = ({ item, onChange, onDelete }) => (
+const ItemInspector: React.FC<{ item: SceneItem; onChange: (patch: Partial<SceneItem>) => void; onWarp: () => void; onDelete: () => void }> = ({ item, onChange, onWarp, onDelete }) => (
   <div className="space-y-3 bg-[#191c23] border border-[#363b49] rounded p-3">
+    {item.src && <button onClick={onWarp} disabled={false} className="obs-btn-primary w-full rounded py-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"><Grid3x3 className="w-3.5 h-3.5" /> ปรับมุมรูปนี้ / Mesh</button>}
     <div className="text-[10px] font-mono text-amber-300 uppercase">{item.kind} prop</div>
     <label className="block text-[10px] text-[#98a0b3]">Name<input value={item.label} onChange={(event) => onChange({ label: event.target.value })} className="obs-input mt-1 w-full rounded px-2 py-1.5 text-[11px]" /></label>
     {item.kind === 'text' && <label className="block text-[10px] text-[#98a0b3]">Text<textarea value={item.text ?? ''} onChange={(event) => onChange({ text: event.target.value })} className="obs-input mt-1 w-full rounded px-2 py-1.5 text-[11px] min-h-16" /></label>}

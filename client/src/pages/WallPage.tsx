@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Maximize, Radio, Volume2, VolumeX } from 'lucide-react';
+import type { ScenePreview } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { WarpContainer } from '../components/WarpContainer';
 import { WallStageView } from '../components/WallStageView';
+import { SceneLayersOverlay } from '../components/SceneLayersOverlay';
+import { SurfaceGuides } from '../components/MappingEditor';
 
 export const WallPage: React.FC = () => {
-  const { connected, state, lastSfx, lastWallFishEffect } = useShowSocket('wall');
+  const { socket, connected, state, lastSfx, lastWallFishEffect } = useShowSocket('wall');
+  const [scenePreview, setScenePreview] = useState<ScenePreview | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -28,6 +32,17 @@ export const WallPage: React.FC = () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
   }, []);
+
+  // Unsaved Scene Builder edits, so mapping can be aligned by eye on the real object
+  useEffect(() => {
+    const clear = () => setScenePreview(null);
+    socket.on('scene:preview', setScenePreview);
+    socket.on('disconnect', clear);
+    return () => {
+      socket.off('scene:preview', setScenePreview);
+      socket.off('disconnect', clear);
+    };
+  }, [socket]);
 
   useEffect(() => {
     const url = state?.network.activeVoteUrl;
@@ -90,6 +105,11 @@ export const WallPage: React.FC = () => {
     );
   }
 
+  const liveCue =
+    scenePreview?.cueId === state.currentCue.id
+      ? { ...state.currentCue, sceneContainers: scenePreview.containers, sceneMapping: scenePreview.mapping }
+      : state.currentCue;
+
   return (
     <div onClick={handleUnlockAudio} onDoubleClick={toggleFullscreen}>
       <WarpContainer
@@ -98,13 +118,29 @@ export const WallPage: React.FC = () => {
         blackout={state.blackout}
         transition={state.lastTransition}
       >
-        <WallStageView
-          cue={state.currentCue}
-          state={state}
-          qrDataUrl={qrDataUrl}
-          variant="program"
-          fishToast={fishToast}
-        />
+        {scenePreview?.align ? (
+          <div className="relative w-full h-full bg-black">
+            <SceneLayersOverlay
+              containers={scenePreview.containers}
+              mapping={scenePreview.mapping}
+              testPattern={scenePreview.testPattern}
+              showEmptyFrames
+            />
+            <SurfaceGuides
+              surfaces={scenePreview.mapping.surfaces}
+              selectedId={scenePreview.selectedSurfaceId}
+              strokePx={3}
+            />
+          </div>
+        ) : (
+          <WallStageView
+            cue={liveCue}
+            state={state}
+            qrDataUrl={qrDataUrl}
+            variant="program"
+            fishToast={fishToast}
+          />
+        )}
 
         {/* Auto-hiding Floating Projector Controls */}
         <div

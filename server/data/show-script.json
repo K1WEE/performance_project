@@ -55,6 +55,32 @@
             "frameSrc": "/media/result-card.png"
           }
         }
+      },
+      "sceneContainers": [
+        {
+          "id": "container-1797922968965-80ddn",
+          "label": "Container 2",
+          "target": "wall",
+          "x": 0.5390446267766744,
+          "y": 0.5886120046314325,
+          "width": 0.72,
+          "height": 0.72,
+          "visible": true,
+          "locked": false,
+          "items": []
+        }
+      ],
+      "ghostArcadeLink": {
+        "enabled": false,
+        "host": "127.0.0.1",
+        "port": 8000,
+        "address": "/ghost/vj/a/layer/1/clip/1",
+        "value": 1
+      },
+      "sceneMapping": {
+        "surfaces": [],
+        "strokes": [],
+        "notes": []
       }
     },
     {
@@ -65,7 +91,7 @@
       "mode": "follow",
       "wallMedia": {
         "type": "image",
-        "src": "/media/1797343299965_Screenshot_2026-12-15_210126.png",
+        "src": "/media/Black.png",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -140,6 +166,12 @@
             "frameSrc": "/media/result-card.png"
           }
         }
+      },
+      "sceneContainers": [],
+      "sceneMapping": {
+        "surfaces": [],
+        "strokes": [],
+        "notes": []
       }
     },
     {
@@ -170,10 +202,12 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "frameSrc": "/media/result-card.png",
+            "hidden": true
           },
           "banner": {
             "frameSrc": "/media/result-card.png"
@@ -305,6 +339,214 @@
             "frameSrc": "/media/result-card.png"
           }
         }
+      },
+      "sceneContainers": [
+        {
+          "id": "container-1798096410831-w9pvw",
+          "label": "Container 1",
+          "target": "wall",
+          "x": 0.5,
+          "y": 0.5,
+          "width": 0.72,
+          "height": 0.72,
+          "visible": true,
+          "locked": false,
+          "items": []
+        }
+      ],
+      "sceneMapping": {
+        "surfaces": [
+          {
+            "id": "surface-1798096417241-z5mbc",
+            "visible": true,
+            "locked": false,
+            "label": "Container 2",
+            "containerIds": [],
+            "corners": [
+              {
+                "x": 0.534956075528207,
+                "y": 0.018182139480476728
+              },
+              {
+                "x": 0.7077277474913396,
+                "y": 0.2584339566587941
+              },
+              {
+                "x": 0.6582393180675743,
+                "y": 0.7872478741525959
+              },
+              {
+                "x": 0.5558934712207921,
+                "y": 0.4133348879197212
+              }
+            ],
+            "mesh": {
+              "cols": 4,
+              "rows": 4,
+              "offsets": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                }
+              ],
+              "smooth": true
+            },
+            "src": "/media/option-neutral.png",
+            "mediaKind": "image"
+          },
+          {
+            "id": "surface-1798096503068-h6rsc",
+            "label": "กรอบ 2",
+            "containerIds": [],
+            "corners": [
+              {
+                "x": 0.23527007619809806,
+                "y": 0.33752507480505767
+              },
+              {
+                "x": 0.706719042466918,
+                "y": 0.26815659465291564
+              },
+              {
+                "x": 0.6591339862482847,
+                "y": 0.7867676786387245
+              },
+              {
+                "x": 0.26667616973697594,
+                "y": 0.8544442068605022
+              }
+            ],
+            "visible": true,
+            "locked": false,
+            "src": "/media/panel-notch-red.png",
+            "mediaKind": "image"
+          },
+          {
+            "id": "surface-1798096536655-phn9m",
+            "label": "กรอบ 3",
+            "containerIds": [],
+            "corners": [
+              {
+                "x": 0.2310087776334553,
+                "y": 0.09851088157762854
+              },
+              {
+                "x": 0.5597025752463751,
+                "y": 0.06974827963373292
+              },
+              {
+                "x": 0.711974755146002,
+                "y": 0.3345724150585593
+              },
+              {
+                "x": 0.2509944867234746,
+                "y": 0.41409234862742134
+              }
+            ],
+            "visible": true,
+            "locked": false,
+            "src": "/media/panel-notch-red.png",
+            "mediaKind": "image"
+          }
+        ],
+        "strokes": [],
+        "notes": []
       }
     },
     {

@@ -14,6 +14,7 @@ import type {
   FollowPersonUpdate,
   GameStats,
   NetworkInfo,
+  ScenePreview,
   SfxName,
   ShowScript,
   TrackingPointer,
@@ -111,6 +112,16 @@ const engine = new ShowEngine({
 type ClientRole = 'operator' | 'wall' | 'floor' | 'voter' | 'unknown';
 const socketRoles = new Map<string, ClientRole>();
 
+/** Unsaved Scene Builder edits shown on the wall, and the Builder tab they belong to. */
+let scenePreview: { ownerId: string; preview: ScenePreview } | null = null;
+
+/** Only wall outputs need this; audience phones must not receive a 30fps drag stream. */
+function sendScenePreviewToWalls(): void {
+  for (const [id, role] of socketRoles) {
+    if (role === 'wall') io.to(id).emit('scene:preview', scenePreview?.preview ?? null);
+  }
+}
+
 function broadcastClientCounts(): void {
   const counts = { operators: 0, walls: 0, floors: 0, voters: 0 };
   for (const role of socketRoles.values()) {
@@ -126,9 +137,12 @@ function broadcastClientCounts(): void {
 const uploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, getMediaDir()),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
+    // Multer reads the name as latin1; without this a Thai file name is stripped to nothing.
+    const decoded = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const originalName = decoded.includes('\uFFFD') ? file.originalname : decoded;
+    const ext = path.extname(originalName).toLowerCase();
     const base = path
-      .basename(file.originalname, ext)
+      .basename(originalName, path.extname(originalName))
       .replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_')
       .slice(0, 60);
     cb(null, `${Date.now()}_${base || 'asset'}${ext}`);
@@ -240,6 +254,23 @@ io.on('connection', (socket) => {
     const role = payload?.role ?? 'unknown';
     socketRoles.set(socket.id, role);
     broadcastClientCounts();
+    if (role === 'wall') socket.emit('scene:preview', scenePreview?.preview ?? null);
+  });
+
+  // Scene Builder: show unsaved mapping edits on the wall while dragging (null = back to the show)
+  socket.on('scene:preview', (preview?: ScenePreview | null) => {
+    if (!preview) {
+      if (scenePreview?.ownerId !== socket.id) return;
+      scenePreview = null;
+    } else {
+      const valid =
+        typeof preview.cueId === 'string' &&
+        Array.isArray(preview.containers) &&
+        Array.isArray(preview.mapping?.surfaces);
+      if (!valid) return;
+      scenePreview = { ownerId: socket.id, preview };
+    }
+    sendScenePreviewToWalls();
   });
 
   // Operator Show Controls
@@ -429,6 +460,10 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     socketRoles.delete(socket.id);
     broadcastClientCounts();
+    if (scenePreview?.ownerId === socket.id) {
+      scenePreview = null;
+      sendScenePreviewToWalls();
+    }
   });
 });
 

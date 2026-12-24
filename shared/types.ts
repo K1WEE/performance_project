@@ -167,19 +167,57 @@ export interface SceneContainer {
   height: number;
   visible?: boolean;
   locked?: boolean;
+  /** Set when this container came from (or was saved into) a stored group. */
+  group?: SceneGroupTag;
   items: SceneItem[];
 }
 
-/** One 4-corner projected surface. Its content is a composition of the selected containers. */
+/** Marks scene content that belongs together because it was inserted from, or saved as, one group. */
+export interface SceneGroupTag {
+  /** Unique per insertion, so the same group can be placed twice in one scene. */
+  instanceId: string;
+  /** The stored SceneFolder this copy came from. */
+  folderId: string;
+}
+
+/** Fine warp on top of the 4 corners, for curved or uneven objects. */
+export interface SceneMesh {
+  /** Number of cells; the lattice has (cols + 1) x (rows + 1) points, row by row. */
+  cols: number;
+  rows: number;
+  /** Displacement of each lattice point in surface space (0..1 across the surface). Corners stay 0. */
+  offsets: Point[];
+  /** true = curved between points, false = straight folds */
+  smooth: boolean;
+}
+
+/** Cuts a surface to the outline of the real object. */
+export interface SceneMask {
+  /** Polygon in normalized wall coordinates; ignored until it has 3 points. */
+  points: Point[];
+  /** Soft edge as a fraction of wall height */
+  feather: number;
+  invert: boolean;
+}
+
+/** One projected surface, showing either an imported file or a composition of containers. */
 export interface SceneMappingSurface {
   id: string;
   label: string;
+  /** Imported image/video stretched over the surface. When set, containerIds is not rendered. */
+  src?: string;
+  mediaKind?: 'image' | 'video';
   /** Containers rendered together into this surface before perspective warping. */
   containerIds: string[];
   /** Top-left, top-right, bottom-right, bottom-left in normalized wall coordinates. */
   corners: [Point, Point, Point, Point];
+  /** Only applied to imported files. */
+  mesh?: SceneMesh;
+  mask?: SceneMask;
+  opacity?: number;
   visible?: boolean;
   locked?: boolean;
+  group?: SceneGroupTag;
 }
 
 /** A freehand stroke on the shared annotation canvas; it is not a Scene Builder layer. */
@@ -206,7 +244,22 @@ export interface SceneMapping {
   notes: SceneInkNote[];
 }
 
-/** A reusable named Scene Builder folder, stored in this show file and reusable by other Cues. */
+/** Unsaved Scene Builder state sent to the wall while aligning; it is never stored. */
+export interface ScenePreview {
+  cueId: string;
+  containers: SceneContainer[];
+  mapping: SceneMapping;
+  /** true = the wall shows only this scene on black with guide lines, whatever cue is live */
+  align: boolean;
+  /** Replace surface content with an alignment grid */
+  testPattern: boolean;
+  selectedSurfaceId: string | null;
+}
+
+/**
+ * A named, reusable group (files + warps), stored in this show file.
+ * Using it in a scene makes an independent copy.
+ */
 export interface SceneFolder {
   id: string;
   name: string;
