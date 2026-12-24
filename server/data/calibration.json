@@ -49,7 +49,7 @@
     "fishStyle": "mekong",
     "fishImageSrc": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp",
     "fishImageRotationDeg": 180,
-    "fishScale": 2.1
+    "fishScale": 1.5
   },
   "cameraCalibration": {
     "mode": "ml5",

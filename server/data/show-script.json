@@ -14,7 +14,7 @@
       "title": "Pre-Show Lobby (QR Join)",
       "day": 0,
       "timeLabel": "READY",
-      "mode": "lobby",
+      "mode": "vote",
       "wallMedia": {
         "type": "builtin",
         "src": "",
@@ -43,13 +43,10 @@
             "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
@@ -81,6 +78,76 @@
         "surfaces": [],
         "strokes": [],
         "notes": []
+      },
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1798127608675-1",
+            "label": "ป่าอุทยานแห่งชาติภูชี้ฟ้า",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            },
+            "imageSrc": "/media/1797321619415_a12be0c90ae8c110dee02bc7a7ebfe30.jpeg",
+            "imageUrl": "/media/1797321619415_a12be0c90ae8c110dee02bc7a7ebfe30.jpeg"
+          },
+          {
+            "id": "opt-1798127608675-2",
+            "label": "ต้นแม่น้ำกกบริเวณชายแดน",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            },
+            "imageSrc": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg",
+            "imageUrl": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B8%99%E0%B8%B4%E0%B9%88%E0%B8%87.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1798127494646",
+      "title": "Starting",
+      "day": 0,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -147,19 +214,12 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": false
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "vote": {
@@ -202,19 +262,12 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "vote": {
@@ -225,7 +278,7 @@
     },
     {
       "id": "cue-1797350689111",
-      "title": "Day 1 Vote: กติกา + เลือกสถานที่",
+      "title": "กติกา + เลือกสถานที่",
       "day": 1,
       "timeLabel": "12:00",
       "mode": "vote",
@@ -279,285 +332,23 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": false
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797349489860",
-      "title": "แม่น้ำ: เลือดลด",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "video",
-        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": true,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
             "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
           }
         }
-      },
-      "sceneContainers": [
-        {
-          "id": "container-1798096410831-w9pvw",
-          "label": "Container 1",
-          "target": "wall",
-          "x": 0.478110881400332,
-          "y": 0.4069447736950559,
-          "width": 0.72,
-          "height": 0.72,
-          "visible": true,
-          "locked": false,
-          "items": []
-        }
-      ],
-      "sceneMapping": {
-        "surfaces": [
-          {
-            "id": "surface-1798096417241-z5mbc",
-            "visible": true,
-            "locked": false,
-            "label": "Container 2",
-            "containerIds": [],
-            "corners": [
-              {
-                "x": 0.534956075528207,
-                "y": 0.018182139480476728
-              },
-              {
-                "x": 0.7077277474913396,
-                "y": 0.2584339566587941
-              },
-              {
-                "x": 0.6582393180675743,
-                "y": 0.7872478741525959
-              },
-              {
-                "x": 0.5558934712207921,
-                "y": 0.4133348879197212
-              }
-            ],
-            "mesh": {
-              "cols": 4,
-              "rows": 4,
-              "offsets": [
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                },
-                {
-                  "x": 0,
-                  "y": 0
-                }
-              ],
-              "smooth": true
-            },
-            "src": "/media/option-neutral.png",
-            "mediaKind": "image"
-          },
-          {
-            "id": "surface-1798096503068-h6rsc",
-            "label": "กรอบ 2",
-            "containerIds": [],
-            "corners": [
-              {
-                "x": 0.23527007619809806,
-                "y": 0.33752507480505767
-              },
-              {
-                "x": 0.706719042466918,
-                "y": 0.26815659465291564
-              },
-              {
-                "x": 0.6591339862482847,
-                "y": 0.7867676786387245
-              },
-              {
-                "x": 0.26667616973697594,
-                "y": 0.8544442068605022
-              }
-            ],
-            "visible": true,
-            "locked": false,
-            "src": "/media/panel-notch-red.png",
-            "mediaKind": "image"
-          },
-          {
-            "id": "surface-1798096536655-phn9m",
-            "label": "กรอบ 3",
-            "containerIds": [],
-            "corners": [
-              {
-                "x": 0.2310087776334553,
-                "y": 0.09851088157762854
-              },
-              {
-                "x": 0.5597025752463751,
-                "y": 0.06974827963373292
-              },
-              {
-                "x": 0.711974755146002,
-                "y": 0.3345724150585593
-              },
-              {
-                "x": 0.2509944867234746,
-                "y": 0.41409234862742134
-              }
-            ],
-            "visible": true,
-            "locked": false,
-            "src": "/media/panel-notch-red.png",
-            "mediaKind": "image"
-          }
-        ],
-        "strokes": [],
-        "notes": []
       }
     },
     {
-      "id": "cue-1797350903071",
-      "title": "ชนวก หรือ",
+      "id": "cue-1798127916610",
+      "title": "Day1: ชนวกหรือขวดน้ำ",
       "day": 1,
       "timeLabel": "12:00",
       "mode": "vote",
@@ -574,79 +365,6 @@
       "floorSettings": {
         "riverContamination": 20,
         "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "voteConfig": {
-        "question": "คำถามสำหรับผู้ชม",
-        "durationSec": 20,
-        "options": [
-          {
-            "id": "opt-1797350984762-1",
-            "label": "ชนวก",
-            "sublabel": "",
-            "color": "#0284c7",
-            "statDelta": {
-              "water": 0
-            },
-            "imageSrc": "/media/%E0%B8%8A%E0%B8%99%E0%B8%A7%E0%B8%81.png",
-            "frameSrc": "/media/result-card.png"
-          },
-          {
-            "id": "opt-1797350984762-2",
-            "label": "ขวดน้ำ",
-            "sublabel": "",
-            "color": "#ea580c",
-            "statDelta": {
-              "hunger": 0
-            },
-            "frameSrc": "/media/result-card.png",
-            "imageSrc": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp"
-          }
-        ]
-      },
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797351710187",
-      "title": "จับปลา",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "fishing",
-      "wallMedia": {
-        "type": "video",
-        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 87,
-        "fishCount": 8,
         "fishingActive": true,
         "fishRewardDelta": {
           "hunger": 15
@@ -656,46 +374,46 @@
       "boxStyles": {
         "boxes": {
           "telemetry": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": false
+            "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png",
             "hidden": true
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
           },
           "vote": {
-            "frameSrc": "/media/result-card.png",
-            "hidden": true
+            "frameSrc": "/media/result-card.png"
           }
         }
       },
       "voteConfig": {
-        "question": "คำถามสำหรับผู้ชม",
+        "question": "ขวดน้ำ หรือ ฉมวกตกปลา",
         "durationSec": 20,
         "options": [
           {
-            "id": "opt-1797489850359-1",
-            "label": "ตัวเลือกที่ 1",
+            "id": "opt-1798128139592-1",
+            "label": "ขวดน้ำ",
             "sublabel": "",
             "color": "#0284c7",
             "statDelta": {
               "water": 15
-            }
+            },
+            "imageSrc": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp",
+            "imageUrl": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp",
+            "frameSrc": "/media/result-card.png"
           },
           {
-            "id": "opt-1797489850359-2",
-            "label": "ตัวเลือกที่ 2",
+            "id": "opt-1798128139592-2",
+            "label": "ฉมวกตกปลา",
             "sublabel": "",
             "color": "#ea580c",
             "statDelta": {
               "hunger": 15
-            }
+            },
+            "imageSrc": "/media/%E0%B8%8A%E0%B8%99%E0%B8%A7%E0%B8%81.png",
+            "imageUrl": "/media/%E0%B8%8A%E0%B8%99%E0%B8%A7%E0%B8%81.png",
+            "frameSrc": "/media/result-card.png"
           }
         ]
       }
@@ -708,11 +426,11 @@
       "mode": "campfire",
       "wallMedia": {
         "type": "video",
-        "src": "/media/1797494488741____.mp4",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
-        "headline": "ฉากใหม่",
+        "headline": "",
         "subtitle": "",
         "alertLevel": "none"
       },
@@ -731,29 +449,73 @@
             "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
           }
         }
+      },
+      "campfireConfig": {
+        "display": "wall",
+        "woodSrc": "",
+        "woodWidthPercent": 11,
+        "woodPositions": [
+          {
+            "x": 0.1,
+            "y": 0.5
+          },
+          {
+            "x": 0.9,
+            "y": 0.5
+          },
+          {
+            "x": 0.2,
+            "y": 0.84
+          },
+          {
+            "x": 0.8,
+            "y": 0.84
+          }
+        ],
+        "pileX": 0.5,
+        "pileY": 0.84,
+        "pileWidthPercent": 10,
+        "fireSrc": "",
+        "fireX": 0.5,
+        "fireY": 0.7,
+        "fireWidthPercent": 13,
+        "fishStages": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "fishWidthPercent": 18,
+        "fishStartX": 0.84,
+        "fishStartY": 0.34,
+        "fishGrillX": 0.5,
+        "fishGrillY": 0.56,
+        "fishDelaySec": 2,
+        "grillSec": 5,
+        "biteCount": 5,
+        "swipeSensitivity": 5,
+        "showHints": true
       }
     },
     {
       "id": "cue-1797351783667",
-      "title": "นอนหรือไม่นอน",
+      "title": "นอนหรือเฝ้าอาหาร",
       "day": 1,
       "timeLabel": "12:00",
       "mode": "vote",
       "wallMedia": {
         "type": "video",
-        "src": "/media/1797494488741____.mp4",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B8%84%E0%B9%88%E0%B8%B3_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -771,7 +533,7 @@
       },
       "audio": {},
       "voteConfig": {
-        "question": "คำถามสำหรับผู้ชม",
+        "question": "นอนหรือเฝ้าอาหาร",
         "durationSec": 20,
         "options": [
           {
@@ -782,17 +544,19 @@
             "statDelta": {
               "water": 15
             },
-            "imageSrc": "/media/%E0%B8%99%E0%B8%AD%E0%B8%99.jpg"
+            "imageSrc": "/media/%E0%B8%99%E0%B8%AD%E0%B8%99.jpg",
+            "frameSrc": "/media/result-card.png"
           },
           {
             "id": "opt-1797351790846-2",
-            "label": "ไม่นอน",
+            "label": "เฝ้าอาหาร",
             "sublabel": "",
             "color": "#ea580c",
             "statDelta": {
               "hunger": 15
             },
-            "imageSrc": "/media/%E0%B9%84%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B8%AD%E0%B8%99.jpg"
+            "imageSrc": "/media/%E0%B9%84%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B8%AD%E0%B8%99.jpg",
+            "frameSrc": "/media/result-card.png"
           }
         ]
       },
@@ -802,421 +566,10 @@
             "frameSrc": "/media/result-card.png"
           },
           "clock": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797351943139",
-      "title": "มิ้วจับปลา",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "video",
-        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797351962811",
-      "title": "เลือดลด",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "video",
-        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352237771",
-      "title": "มิ้วพูดพม่า",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352254122",
-      "title": "แลกเพื่อคุุย",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "vote",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "voteConfig": {
-        "question": "คำถามสำหรับผู้ชม",
-        "durationSec": 20,
-        "options": [
-          {
-            "id": "opt-1797352268133-1",
-            "label": "แลก",
-            "sublabel": "",
-            "color": "#0284c7",
-            "statDelta": {
-              "water": 15
-            }
-          },
-          {
-            "id": "opt-1797352268133-2",
-            "label": "ไม่แลก",
-            "sublabel": "",
-            "color": "#ea580c",
-            "statDelta": {
-              "hunger": 15
-            }
-          }
-        ]
-      },
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352286570",
-      "title": "เสียปลา2",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352301714",
-      "title": "ฉากรอเวลา",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352318570",
-      "title": "เครื่องกรองน้ำ หรือ",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "vote",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "voteConfig": {
-        "question": "คำถามสำหรับผู้ชม",
-        "durationSec": 20,
-        "options": [
-          {
-            "id": "opt-1797352332668-1",
-            "label": "ตัวเลือกที่ 1",
-            "sublabel": "",
-            "color": "#0284c7",
-            "statDelta": {
-              "water": 15
-            }
-          },
-          {
-            "id": "opt-1797352332668-2",
-            "label": "ตัวเลือกที่ 2",
-            "sublabel": "",
-            "color": "#ea580c",
-            "statDelta": {
-              "hunger": 15
-            }
-          }
-        ]
-      },
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "vote": {
-            "frameSrc": "/media/result-card.png"
-          }
-        }
-      }
-    },
-    {
-      "id": "cue-1797352397699",
-      "title": "นอนจ้า",
-      "day": 1,
-      "timeLabel": "12:00",
-      "mode": "story",
-      "wallMedia": {
-        "type": "builtin",
-        "src": "",
-        "builtinPreset": "day1"
-      },
-      "overlayText": {
-        "headline": "ฉากใหม่",
-        "subtitle": "",
-        "alertLevel": "none"
-      },
-      "floorSettings": {
-        "riverContamination": 20,
-        "fishCount": 8,
-        "fishingActive": false,
-        "fishRewardDelta": {
-          "hunger": 15
-        }
-      },
-      "audio": {},
-      "boxStyles": {
-        "boxes": {
-          "telemetry": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "clock": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "banner": {
-            "frameSrc": "/media/result-card.png"
-          },
-          "qrBadge": {
-            "frameSrc": "/media/result-card.png"
+            "hidden": true
           },
           "vote": {
             "frameSrc": "/media/result-card.png"
@@ -1226,7 +579,7 @@
     },
     {
       "id": "cue-1798123371408",
-      "title": "New Scene 18",
+      "title": "Ad night1",
       "day": 1,
       "timeLabel": "12:00",
       "mode": "adbreak",
@@ -1291,6 +644,330 @@
         "showScore": true,
         "closeGoesToNextCue": true,
         "adLabel": "โฆษณา"
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "cue-1798129066749",
+      "title": "Day2 น้ำเริ่มเข้ม",
+      "day": 2,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      },
+      "voteConfig": {
+        "question": "แลกเพื่อแปลภาษาหรือไม่",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1798129298022-1",
+            "label": "แลก",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            },
+            "frameSrc": "/media/result-card.png"
+          },
+          {
+            "id": "opt-1798129298022-2",
+            "label": "ไม่แลก",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            },
+            "frameSrc": "/media/result-card.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1798129247725",
+      "title": "Quiz1",
+      "day": 2,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/Black.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      },
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1798129571449-1",
+            "label": "ตัวเลือกที่ 1",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            }
+          },
+          {
+            "id": "opt-1798129571449-2",
+            "label": "ตัวเลือกที่ 2",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cue-1798129560584",
+      "title": "Quiz2",
+      "day": 2,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/Black.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1798129642019-1",
+            "label": "ตัวเลือกที่ 1",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            }
+          },
+          {
+            "id": "opt-1798129642019-2",
+            "label": "ตัวเลือกที่ 2",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            }
+          }
+        ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "cue-1798129596390",
+      "title": "Quiz3",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "vote",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/Black.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "voteConfig": {
+        "question": "คำถามสำหรับผู้ชม",
+        "durationSec": 20,
+        "options": [
+          {
+            "id": "opt-1798129646795-1",
+            "label": "ตัวเลือกที่ 1",
+            "sublabel": "",
+            "color": "#0284c7",
+            "statDelta": {
+              "water": 15
+            }
+          },
+          {
+            "id": "opt-1798129646795-2",
+            "label": "ตัวเลือกที่ 2",
+            "sublabel": "",
+            "color": "#ea580c",
+            "statDelta": {
+              "hunger": 15
+            }
+          }
+        ]
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "cue-1798129718038",
+      "title": "ได้เครื่องกรองน้ำ",
+      "day": 2,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B8%84%E0%B9%88%E0%B8%B3_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     },
     {
@@ -1334,6 +1011,106 @@
         "showShadow": true,
         "shadowSizePercent": 11,
         "showWallPanel": true
+      },
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "cue-1798129887842",
+      "title": "บอมเข้า น้ำเข้มๆ",
+      "day": 3,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/Black.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "cue-1798129946386",
+      "title": "โฆษณา",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "story",
+      "wallMedia": {
+        "type": "image",
+        "src": "/media/Black.png",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "boxStyles": {
+        "boxes": {
+          "telemetry": {
+            "frameSrc": "/media/result-card.png"
+          },
+          "clock": {
+            "hidden": true
+          },
+          "banner": {
+            "hidden": true
+          },
+          "vote": {
+            "frameSrc": "/media/result-card.png"
+          }
+        }
       }
     }
   ],
