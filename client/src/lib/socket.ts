@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import type {
+  AdBreakRuntimeState,
   CampfireRuntimeState,
   FishClickEvent,
   FishSnapshot,
@@ -71,6 +72,10 @@ export function useShowSocket(role: ClientRole) {
       setState((prev) => (prev ? { ...prev, campfire } : prev));
     };
 
+    const onAdUpdate = (adBreak: AdBreakRuntimeState | null) => {
+      setState((prev) => (prev ? { ...prev, adBreak } : prev));
+    };
+
     const onSfx = (payload: { sfx: SfxName; timestamp: number }) => {
       setLastSfx(payload);
     };
@@ -109,6 +114,7 @@ export function useShowSocket(role: ClientRole) {
     socket.on('state:sync', onStateSync);
     socket.on('vote:update', onVoteUpdate);
     socket.on('campfire:update', onCampfireUpdate);
+    socket.on('ad:update', onAdUpdate);
     socket.on('audio:sfx', onSfx);
     socket.on('floor:pointers', onFloorPointers);
     socket.on('floor:forceCatch', onForceCatch);
@@ -126,6 +132,7 @@ export function useShowSocket(role: ClientRole) {
       socket.off('state:sync', onStateSync);
       socket.off('vote:update', onVoteUpdate);
       socket.off('campfire:update', onCampfireUpdate);
+      socket.off('ad:update', onAdUpdate);
       socket.off('audio:sfx', onSfx);
       socket.off('floor:pointers', onFloorPointers);
       socket.off('floor:forceCatch', onForceCatch);

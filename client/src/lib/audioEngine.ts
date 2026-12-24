@@ -121,6 +121,16 @@ class StageAudioEngine {
         this.playTone(ctx, masterGain, 'sine', 1318.5, 1318.5, now + 0.1, 0.8, 0.3);
         break;
       }
+      case 'pop': {
+        this.playTone(ctx, masterGain, 'sine', 520, 1240, now, 0.16, 0.4);
+        this.playTone(ctx, masterGain, 'triangle', 1568, 1568, now + 0.06, 0.18, 0.18);
+        break;
+      }
+      case 'thud': {
+        this.playTone(ctx, masterGain, 'sine', 140, 48, now, 0.28, 0.55);
+        this.playNoiseBurst(ctx, masterGain, now, 0.08, 400, 200);
+        break;
+      }
       case 'bite': {
         this.playNoiseBurst(ctx, masterGain, now, 0.07, 900, 600);
         this.playNoiseBurst(ctx, masterGain, now + 0.1, 0.09, 1100, 500);

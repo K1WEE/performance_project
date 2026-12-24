@@ -707,8 +707,8 @@
       "timeLabel": "12:00",
       "mode": "campfire",
       "wallMedia": {
-        "type": "builtin",
-        "src": "",
+        "type": "video",
+        "src": "/media/1797494488741____.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -823,8 +823,8 @@
       "timeLabel": "12:00",
       "mode": "story",
       "wallMedia": {
-        "type": "builtin",
-        "src": "",
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -868,8 +868,8 @@
       "timeLabel": "12:00",
       "mode": "story",
       "wallMedia": {
-        "type": "builtin",
-        "src": "",
+        "type": "video",
+        "src": "/media/%E0%B8%9B%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%8A%E0%B9%89%E0%B8%B2_%E0%B9%80%E0%B8%84%E0%B8%A5%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%84%E0%B8%AB%E0%B8%A7.mp4",
         "builtinPreset": "day1"
       },
       "overlayText": {
@@ -1222,6 +1222,75 @@
             "frameSrc": "/media/result-card.png"
           }
         }
+      }
+    },
+    {
+      "id": "cue-1798123371408",
+      "title": "New Scene 18",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "adbreak",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "ฉากใหม่",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "adBreakConfig": {
+        "display": "wall",
+        "durationSec": 60,
+        "backgroundSrc": "/media/ad-bg.svg",
+        "objects": [
+          {
+            "id": "ad-obj-my1o8ob9-72mm9",
+            "label": "ปลากระป๋อง",
+            "src": "/media/ad-item-can.svg",
+            "widthPercent": 9
+          },
+          {
+            "id": "ad-obj-my1o8ob9-13oza",
+            "label": "บะหมี่ถ้วย",
+            "src": "/media/ad-item-noodle.svg",
+            "widthPercent": 9
+          },
+          {
+            "id": "ad-obj-my1o8ob9-k1re9",
+            "label": "น้ำอัดลม",
+            "src": "/media/ad-item-soda.svg",
+            "widthPercent": 9
+          },
+          {
+            "id": "ad-obj-my1o8ob9-w3ifz",
+            "label": "เหรียญทอง",
+            "src": "/media/ad-item-coin.svg",
+            "widthPercent": 9
+          }
+        ],
+        "audiencePicksObject": true,
+        "fallSecMin": 2.6,
+        "fallSecMax": 4.2,
+        "maxOnScreen": 8,
+        "maxDropsPerSec": 3,
+        "idleDropEverySec": 4,
+        "groundY": 0.93,
+        "hitPaddingPercent": 2,
+        "showBodyOutline": false,
+        "showScore": true,
+        "closeGoesToNextCue": true,
+        "adLabel": "โฆษณา"
       }
     }
   ],

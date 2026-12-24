@@ -617,3 +617,77 @@ input[type='range'].obs-vslider {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------
+   AD BREAK (โฆษณาคั่น): falling objects, catch pop, miss squash
+   --------------------------------------------------------------- */
+.ad-drop-spin {
+  filter: drop-shadow(0 0.6cqw 0.8cqw rgba(0, 0, 0, 0.35));
+}
+.ad-drop-caught .ad-drop-spin {
+  animation: ad-caught 0.45s ease-out forwards;
+}
+.ad-drop-landed .ad-drop-spin {
+  transform-origin: 50% 100%;
+  animation: ad-landed 0.9s ease-out forwards;
+}
+.ad-plus,
+.ad-miss {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -60%);
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 2.6cqw;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-text-stroke: 0.15cqw #fff;
+  paint-order: stroke fill;
+}
+.ad-plus {
+  color: #16a34a;
+  animation: ad-float 0.65s ease-out forwards;
+}
+.ad-miss {
+  color: #e11d48;
+  font-size: 2cqw;
+  animation: ad-float 0.9s ease-out forwards;
+}
+.ad-close {
+  animation: ad-close-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes ad-caught {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+@keyframes ad-landed {
+  0% { transform: scale(1.15, 0.7); opacity: 1; }
+  25% { transform: scale(0.95, 1.05); }
+  45% { transform: scale(1, 1); opacity: 1; }
+  100% { transform: scale(1, 1); opacity: 0; }
+}
+@keyframes ad-float {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -70%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+@keyframes ad-close-in {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes ad-tap-ring {
+  from { transform: translate(-50%, -50%) scale(0.3); opacity: 0.9; }
+  to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-drop-caught .ad-drop-spin,
+  .ad-drop-landed .ad-drop-spin,
+  .ad-plus,
+  .ad-miss,
+  .ad-close {
+    animation-duration: 0.01s;
+  }
+}

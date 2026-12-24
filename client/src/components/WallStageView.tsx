@@ -21,6 +21,8 @@ import { WallCanvasBg } from './WallCanvasBg';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
 import { CampfireLayer } from './CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdBreakLayer } from './AdBreakLayer';
 import { HudBox, StatBar } from './HudBox';
 import { SceneLayersOverlay } from './SceneLayersOverlay';
 
@@ -69,6 +71,8 @@ export interface WallStageViewProps {
   /** 'program' reflects live vote/follow/toast; 'preview' shows how the staged cue will enter */
   variant?: 'program' | 'preview';
   fishToast?: { count: number; id: number } | null;
+  /** Ad break: clicking a falling object counts as a catch (Operator monitor) */
+  adClickToCatch?: boolean;
 }
 
 /**
@@ -81,6 +85,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
   qrDataUrl,
   variant = 'program',
   fishToast = null,
+  adClickToCatch = false,
 }) => {
   const { stats, vote, showQrBadge, lastStatEvent } = state;
   const isLobby = cue.mode === 'lobby';
@@ -94,6 +99,9 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
   const followConfig =
     cue.mode === 'follow' && cue.followConfig?.display === 'wall' ? cue.followConfig : null;
   const campfireConfig = cue.mode === 'campfire' ? normalizeCampfireConfig(cue.campfireConfig) : null;
+  const adBreakConfig = cue.mode === 'adbreak' ? normalizeAdBreakConfig(cue.adBreakConfig) : null;
+  const adBreakRuntime =
+    variant === 'program' && state.adBreak?.cueId === cue.id ? state.adBreak : null;
   const campfireRuntime =
     variant === 'program' && state.campfire?.cueId === cue.id ? state.campfire : null;
 
@@ -170,6 +178,16 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
       {/* CAMPFIRE MODE: wood → fire → grilled fish → eaten (above HUD, below vote overlay) */}
       {campfireConfig?.display === 'wall' && (
         <CampfireLayer config={campfireConfig} runtime={campfireRuntime} className="z-[15]" />
+      )}
+
+      {/* AD BREAK: a fake ad takes over the whole wall (above the HUD) */}
+      {adBreakConfig?.display === 'wall' && (
+        <AdBreakLayer
+          config={adBreakConfig}
+          runtime={adBreakRuntime}
+          clickToCatch={adClickToCatch}
+          className="z-[40]"
+        />
       )}
 
       {/* LAYER 2: LOBBY MODE — Bright Daylight Welcome */}

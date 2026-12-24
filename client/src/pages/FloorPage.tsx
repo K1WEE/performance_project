@@ -6,6 +6,8 @@ import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
 import { CampfireLayer } from '../components/CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdBreakLayer } from '../components/AdBreakLayer';
 
 export const FloorPage: React.FC = () => {
   const { socket, connected, state, floorPointers, lastForceCatch, lastFishClick } = useShowSocket('floor');
@@ -85,6 +87,15 @@ export const FloorPage: React.FC = () => {
               config={normalizeCampfireConfig(state.currentCue.campfireConfig)}
               runtime={state.campfire?.cueId === state.currentCue.id ? state.campfire : null}
               className="z-10"
+            />
+          )}
+
+        {state.currentCue.mode === 'adbreak' &&
+          normalizeAdBreakConfig(state.currentCue.adBreakConfig).display === 'floor' && (
+            <AdBreakLayer
+              config={normalizeAdBreakConfig(state.currentCue.adBreakConfig)}
+              runtime={state.adBreak?.cueId === state.currentCue.id ? state.adBreak : null}
+              className="z-[15]"
             />
           )}
 
