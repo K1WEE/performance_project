@@ -321,6 +321,12 @@ export interface AudioCueSettings {
   sfxOnEnter?: SfxName;
 }
 
+/** One press of the Operator's hit button: blood splatter on the wall, no change to the stats */
+export interface DamageFlashEvent {
+  /** Counts up per hit; also picks which splatter picture is shown */
+  id: number;
+}
+
 export type SfxName =
   | 'splash'
   | 'catch'

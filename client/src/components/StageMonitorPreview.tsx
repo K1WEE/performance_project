@@ -18,6 +18,7 @@ import { normalizeWhackMoleConfig } from '@shared/whackMole';
 import { WhackMoleLayer } from './WhackMoleLayer';
 import { getSocket } from '../lib/socket';
 import { FloorRiverCanvas } from './FloorRiverCanvas';
+import { DamageFlashLayer } from './DamageFlashLayer';
 import { WallStageView } from './WallStageView';
 
 export type MonitorFeed = 'wall' | 'floor' | 'dual';
@@ -105,6 +106,7 @@ export const ScaledWallMonitor: React.FC<{
             sceneOverlay={sceneOverlay}
             bare={bare}
           />
+          {variant === 'program' && <DamageFlashLayer paintWidth={800} className="z-[45]" />}
         </div>
       </div>
     </div>

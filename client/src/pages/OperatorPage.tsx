@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Columns2,
   Copy,
+  Droplet,
   Droplets,
   Edit3,
   ExternalLink,
@@ -335,6 +336,19 @@ export const OperatorPage: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [socket, editingCueIndex, studioMode, previewCueIndex]);
+
+  // B = blood splatter on the wall, in any cue
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyB' || editingCueIndex !== null) return;
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      socket.emit('operator:damageFlash');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [socket, editingCueIndex]);
 
   // Whack-a-mole hotkeys: 1-9 = hole number, numpad = same position as on the floor
   const moleLive = state?.currentCue.mode === 'whackmole';
@@ -1440,6 +1454,13 @@ export const OperatorPage: React.FC = () => {
           <span className="hidden md:inline text-[10px] font-mono text-[#98a0b3] bg-[#191b22] border border-[#2e3340] px-2 py-0.5 rounded">
             LIVE: DAY {currentCue.day} • {currentCue.timeLabel} • {currentCue.mode.toUpperCase()}
           </span>
+          <button
+            onClick={() => socket.emit('operator:damageFlash')}
+            className="px-2.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border bg-red-700 hover:bg-red-600 active:bg-red-500 border-red-500 text-white transition-colors"
+            title="เลือดกระเซ็นที่ขอบจอกำแพง 1 ครั้ง ใช้ได้ทุกฉาก HP ไม่ลด (ปุ่ม B)"
+          >
+            <Droplet className="w-3 h-3 fill-current" aria-hidden="true" /> โดนตี (B)
+          </button>
           <button
             onClick={() => socket.emit('operator:prevCue', { transition: state.transition })}
             className="obs-btn px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-0.5"

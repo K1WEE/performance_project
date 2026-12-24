@@ -10,6 +10,7 @@ import type {
   AudioTarget,
   CalibrationConfig,
   CampfireGesture,
+  DamageFlashEvent,
   FishClickResult,
   FishSnapshot,
   FollowPersonUpdate,
@@ -134,6 +135,12 @@ const SCREEN_ROOMS = ['operator', 'wall', 'floor'];
 const socketRoles = new Map<string, ClientRole>();
 
 /** Unsaved Scene Builder edits shown on the wall, and the Builder tab they belong to. */
+// Hits closer together than this are dropped: more than 3 full-screen flashes per second can trigger
+// photosensitive seizures in the audience
+const DAMAGE_FLASH_MIN_GAP_MS = 400;
+let lastDamageFlashAt = 0;
+let damageFlashId = 0;
+
 let scenePreview: { ownerId: string; preview: ScenePreview } | null = null;
 
 /** Only wall outputs need this; audience phones must not receive a 30fps drag stream. */
@@ -341,6 +348,14 @@ io.on('connection', (socket) => {
 
   socket.on('operator:setBlackout', (payload: { blackout: boolean }) => {
     engine.setBlackout(Boolean(payload?.blackout));
+  });
+
+  socket.on('operator:damageFlash', () => {
+    const now = Date.now();
+    if (now - lastDamageFlashAt < DAMAGE_FLASH_MIN_GAP_MS) return;
+    lastDamageFlashAt = now;
+    const event: DamageFlashEvent = { id: ++damageFlashId };
+    io.emit('wall:damage', event);
   });
 
   socket.on('operator:setShowQrBadge', (payload: { show: boolean }) => {

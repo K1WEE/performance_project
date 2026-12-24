@@ -8,6 +8,8 @@ interface WarpContainerProps {
   blackout?: boolean;
   transition?: ActiveTransitionEvent | null;
   children: React.ReactNode;
+  /** Drawn above the stage and left alone by cue transitions, which restart `children` */
+  overlay?: React.ReactNode;
 }
 
 export const WarpContainer: React.FC<WarpContainerProps> = ({
@@ -16,6 +18,7 @@ export const WarpContainer: React.FC<WarpContainerProps> = ({
   blackout = false,
   transition = null,
   children,
+  overlay,
 }) => {
   const outerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -77,6 +80,8 @@ export const WarpContainer: React.FC<WarpContainerProps> = ({
         >
           {children}
         </div>
+
+        {overlay}
 
         {/* Synchronized Fade-to-Black Transition Veil */}
         {activeFx?.type === 'fade_to_black' && (

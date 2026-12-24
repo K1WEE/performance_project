@@ -5,6 +5,7 @@ import type { ScenePreview } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
 import { WarpContainer } from '../components/WarpContainer';
+import { DamageFlashLayer } from '../components/DamageFlashLayer';
 import { WallStageView } from '../components/WallStageView';
 import { SceneLayersOverlay } from '../components/SceneLayersOverlay';
 import { SurfaceGuides } from '../components/MappingEditor';
@@ -117,6 +118,7 @@ export const WallPage: React.FC = () => {
         label="WALL PROJECTOR"
         blackout={state.blackout}
         transition={state.lastTransition}
+        overlay={<DamageFlashLayer className="z-[45]" />}
       >
         {scenePreview?.align ? (
           <div className="relative w-full h-full bg-black">
