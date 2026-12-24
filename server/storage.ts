@@ -104,7 +104,7 @@ export function savePublicUrl(publicUrl: string): void {
 
 function classifyMediaKind(filename: string): 'image' | 'video' | 'audio' | null {
   const ext = path.extname(filename).toLowerCase();
-  if (['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) return 'image';
+  if (['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'].includes(ext)) return 'image';
   if (['.mp4', '.webm', '.mov', '.m4v'].includes(ext)) return 'video';
   if (['.mp3', '.wav', '.ogg', '.m4a'].includes(ext)) return 'audio';
   return null;

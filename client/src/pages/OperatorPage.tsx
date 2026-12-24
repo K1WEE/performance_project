@@ -1654,6 +1654,13 @@ export const OperatorPage: React.FC = () => {
                         >
                           <div className="flex items-center justify-between gap-1 text-[11px] mb-1">
                             <span className="font-semibold text-[#eceff6] truncate flex items-center gap-1">
+                              {(opt.imageSrc || opt.imageUrl) && (
+                                <img
+                                  src={opt.imageSrc || opt.imageUrl}
+                                  alt=""
+                                  className="w-6 h-6 rounded object-contain bg-white/90 shrink-0"
+                                />
+                              )}
                               {isWinner && (
                                 <Trophy className="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true" />
                               )}

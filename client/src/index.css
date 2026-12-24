@@ -125,8 +125,11 @@
 }
 
 /* Custom frame image boxes (set per cue in the Cue Editor) */
-.hud-framed {
+/* Zero specificity, so a box placed with `absolute` (the vote panel) stays where it was put */
+:where(.hud-framed) {
   position: relative;
+}
+.hud-framed {
   background-color: transparent;
   background-size: 100% 100%;
   background-repeat: no-repeat;

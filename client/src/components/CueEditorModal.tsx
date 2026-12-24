@@ -65,6 +65,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
     target: 'wall' | 'bgm'
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setUploading(true);
     const uploaded = await onUploadMedia(file);
@@ -154,8 +155,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
   };
 
   const visualAssets = mediaAssets.filter((a) => a.kind === 'image' || a.kind === 'video');
-  const audioAssets = mediaAssets.filter((a) => a.kind === 'audio');
   const imageAssets = mediaAssets.filter((a) => a.kind === 'image');
+  const audioAssets = mediaAssets.filter((a) => a.kind === 'audio');
 
   return (
     <div
@@ -619,20 +620,32 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <ImagePicker
-                          label="รูปในช่องตัวเลือก (จอ Wall + มือถือ)"
-                          value={opt.imageSrc}
-                          onChange={(imageSrc) => updateOption(idx, { imageSrc })}
-                          imageAssets={imageAssets}
-                          onUploadMedia={onUploadMedia}
-                        />
-                        <ImagePicker
-                          label="รูปกรอบตัวเลือก"
-                          value={opt.frameSrc}
-                          onChange={(frameSrc) => updateOption(idx, { frameSrc })}
-                          imageAssets={imageAssets}
-                          onUploadMedia={onUploadMedia}
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <ImagePicker
+                            label="รูปในช่องตัวเลือก (จอ Wall + มือถือ)"
+                            value={opt.imageSrc || opt.imageUrl}
+                            onChange={(val) => updateOption(idx, { imageSrc: val, imageUrl: val })}
+                            imageAssets={imageAssets}
+                            onUploadMedia={onUploadMedia}
+                          />
+                          <ImagePicker
+                            label="รูปกรอบตัวเลือก"
+                            value={opt.frameSrc}
+                            onChange={(frameSrc) => updateOption(idx, { frameSrc })}
+                            imageAssets={imageAssets}
+                            onUploadMedia={onUploadMedia}
+                          />
+                        </div>
+                        <input
+                          aria-label={`URL รูปภาพตัวเลือก ${idx + 1}`}
+                          value={opt.imageSrc || opt.imageUrl || ''}
+                          onChange={(e) => {
+                            const val = e.target.value.trim() ? e.target.value : undefined;
+                            updateOption(idx, { imageSrc: val, imageUrl: val });
+                          }}
+                          placeholder="หรือวาง URL รูปภาพ (เช่น /media/... หรือ https://...)"
+                          className="w-full bg-slate-50 border border-slate-300 rounded-md px-2 py-1 text-xs text-slate-700 font-mono"
                         />
                       </div>
                       <div className="grid grid-cols-4 gap-2 text-xs">

@@ -15,7 +15,7 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import type { GameStats, SceneCue, ShowRuntimeState, StatKey, WallBoxStyle } from '@shared/types';
+import type { GameStats, SceneCue, ShowRuntimeState, StatKey, VoteOption, WallBoxStyle } from '@shared/types';
 import { getBoxStyle, getStatBarStyle, resolveBoxScale } from '@shared/boxStyles';
 import { WallCanvasBg } from './WallCanvasBg';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
@@ -99,6 +99,19 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
   const bannerBox = getBoxStyle(cue, 'banner');
   const arsenicBar = getStatBarStyle(cue, 'arsenic');
   const visibleStats = STAT_META.filter(({ key }) => !getStatBarStyle(cue, key).hidden);
+
+  const voteCueOptions = vote
+    ? state.script.cues.find((c) => c.id === vote.cueId)?.voteConfig?.options ?? []
+    : [];
+  const getOptionImage = (opt: VoteOption): string | undefined => {
+    const cueOpt = voteCueOptions.find((o) => o.id === opt.id);
+    return opt.imageSrc || opt.imageUrl || cueOpt?.imageSrc || cueOpt?.imageUrl;
+  };
+  const getOptionFrame = (opt: VoteOption): string | undefined =>
+    opt.frameSrc || voteCueOptions.find((o) => o.id === opt.id)?.frameSrc;
+  const hasUnframedOptionImages = Boolean(
+    vote?.options.some((o) => !getOptionFrame(o) && getOptionImage(o))
+  );
 
   const ringCircumference = 2 * Math.PI * 34;
   const voteProgress =
@@ -490,7 +503,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
               </div>
 
               <div
-                className="grid gap-5 items-end"
+                className="grid gap-5 items-stretch"
                 style={{
                   gridTemplateColumns: `repeat(${vote.options.length}, minmax(0, 1fr))`,
                 }}
@@ -502,7 +515,10 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
                   const isDimmed = vote.status === 'locked' && !isWinner;
                   const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
                   const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
-                  const framed = Boolean(opt.frameSrc);
+                  const optionImage = getOptionImage(opt);
+                  const optionFrame = getOptionFrame(opt);
+                  const framed = Boolean(optionFrame);
+                  const compactBar = !framed && hasUnframedOptionImages;
 
                   return (
                     <div
@@ -521,7 +537,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
                       style={
                         framed
                           ? {
-                              backgroundImage: `url("${opt.frameSrc}")`,
+                              backgroundImage: `url("${optionFrame}")`,
                               filter: isWinner ? `drop-shadow(0 0 18px ${opt.color})` : undefined,
                             }
                           : undefined
@@ -542,14 +558,20 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
                         )}
                       </div>
 
+                      {!framed && optionImage && (
+                        <div className="w-full h-40 rounded-xl overflow-hidden bg-white border border-slate-200 mb-3 flex items-center justify-center p-2 shadow-sm">
+                          <img src={optionImage} alt={opt.label} className="w-full h-full object-contain" />
+                        </div>
+                      )}
+
                       <div
-                        className={`relative h-36 w-full rounded-xl overflow-hidden flex items-end justify-center mb-3 ${
+                        className={`relative mt-auto ${compactBar ? 'h-24' : 'h-36'} w-full rounded-xl overflow-hidden flex items-end justify-center mb-3 ${
                           framed ? '' : 'bg-slate-100 border border-slate-200'
                         }`}
                       >
-                        {opt.imageSrc && (
+                        {framed && optionImage && (
                           <img
-                            src={opt.imageSrc}
+                            src={optionImage}
                             alt=""
                             aria-hidden="true"
                             className="absolute inset-0 w-full h-full object-contain p-1"
@@ -560,13 +582,13 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
                           style={{
                             height: `${Math.max(10, pct)}%`,
                             background: `linear-gradient(180deg, ${opt.color}, ${opt.color}bb)`,
-                            opacity: opt.imageSrc ? 0.35 : 1,
+                            opacity: framed && optionImage ? 0.35 : 1,
                           }}
                         >
                           <div className="absolute inset-x-0 top-0 h-1 bg-white/50" />
                         </div>
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                          <span className="font-mono text-4xl font-extrabold text-slate-900 bg-white/80 px-3 py-0.5 rounded-xl shadow-sm tabular-nums">
+                          <span className={`font-mono ${compactBar ? 'text-3xl' : 'text-4xl'} font-extrabold text-slate-900 bg-white/80 px-3 py-0.5 rounded-xl shadow-sm tabular-nums`}>
                             {pct}%
                           </span>
                           <span className="text-xs font-mono font-bold text-slate-800 mt-1.5 bg-white/85 px-2.5 py-0.5 rounded-full border border-slate-200 tabular-nums">

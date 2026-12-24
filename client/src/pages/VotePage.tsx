@@ -14,6 +14,7 @@ import {
   Utensils,
   Waves,
 } from 'lucide-react';
+import type { VoteOption } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
 
 const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
@@ -77,6 +78,17 @@ export const VotePage: React.FC = () => {
   }
 
   const { stats, currentCue } = state;
+  const voteCueOptions = vote
+    ? state.script.cues.find((c) => c.id === vote.cueId)?.voteConfig?.options ??
+      currentCue.voteConfig?.options ??
+      []
+    : [];
+  const getOptionImage = (opt: VoteOption): string | undefined => {
+    const cueOpt = voteCueOptions.find((o) => o.id === opt.id);
+    return opt.imageSrc || opt.imageUrl || cueOpt?.imageSrc || cueOpt?.imageUrl;
+  };
+  const getOptionFrame = (opt: VoteOption): string | undefined =>
+    opt.frameSrc || voteCueOptions.find((o) => o.id === opt.id)?.frameSrc;
   const timerPct =
     vote && vote.durationSec > 0
       ? Math.max(0, Math.min(100, (vote.remainingSec / vote.durationSec) * 100))
@@ -153,24 +165,46 @@ export const VotePage: React.FC = () => {
             </h2>
 
             {votedOptionId ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="bg-emerald-50 border-2 border-emerald-400 rounded-3xl p-8 text-center space-y-3 shadow-md"
-              >
-                <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" aria-hidden="true" />
-                <div className="font-display text-2xl font-bold text-emerald-900">
-                  {feedback || 'บันทึกโหวตเรียบร้อย!'}
-                </div>
-                <p className="text-sm text-emerald-800 leading-relaxed">
-                  ดูผลโหวตแบบเรียลไทม์บนจอกำแพงหน้าเวทีได้เลย
-                </p>
-              </div>
-            ) : vote.options.some((o) => o.imageSrc || o.frameSrc) ? (
+              (() => {
+                const votedOption = vote.options.find((o) => o.id === votedOptionId);
+                const votedOptionImg = votedOption ? getOptionImage(votedOption) : undefined;
+                return (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="bg-emerald-50 border-2 border-emerald-400 rounded-3xl p-8 text-center space-y-3 shadow-md"
+                  >
+                    <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" aria-hidden="true" />
+                    <div className="font-display text-2xl font-bold text-emerald-900">
+                      {feedback || 'บันทึกโหวตเรียบร้อย!'}
+                    </div>
+                    {votedOption && (
+                      <div className="inline-flex items-center gap-2.5 bg-white border border-emerald-300 rounded-2xl px-3.5 py-2 shadow-xs">
+                        {votedOptionImg && (
+                          <img
+                            src={votedOptionImg}
+                            alt={votedOption.label}
+                            className="w-10 h-10 rounded-lg object-contain bg-slate-50 border border-slate-200 shrink-0"
+                          />
+                        )}
+                        <span className="font-display text-sm font-bold text-slate-900">
+                          {votedOption.label}
+                        </span>
+                      </div>
+                    )}
+                    <p className="text-sm text-emerald-800 leading-relaxed">
+                      ดูผลโหวตแบบเรียลไทม์บนจอกำแพงหน้าเวทีได้เลย
+                    </p>
+                  </div>
+                );
+              })()
+            ) : vote.options.some((o) => getOptionImage(o) || getOptionFrame(o)) ? (
               // Picture cards (set in the Cue Editor): 2 per row like a game choice screen
               <div className={`grid gap-3.5 ${vote.options.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
                 {vote.options.map((opt) => {
-                  const framed = Boolean(opt.frameSrc);
+                  const optionImage = getOptionImage(opt);
+                  const optionFrame = getOptionFrame(opt);
+                  const framed = Boolean(optionFrame);
                   return (
                     <button
                       key={opt.id}
@@ -178,7 +212,7 @@ export const VotePage: React.FC = () => {
                       style={
                         framed
                           ? {
-                              backgroundImage: `url("${opt.frameSrc}")`,
+                              backgroundImage: `url("${optionFrame}")`,
                               backgroundSize: '100% 100%',
                               backgroundRepeat: 'no-repeat',
                             }
@@ -188,11 +222,10 @@ export const VotePage: React.FC = () => {
                         framed ? 'px-4 py-5' : 'p-3 border-2 border-white/60'
                       }`}
                     >
-                      {opt.imageSrc && (
+                      {optionImage && (
                         <img
-                          src={opt.imageSrc}
-                          alt=""
-                          aria-hidden="true"
+                          src={optionImage}
+                          alt={opt.label}
                           className="w-full h-24 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
                         />
                       )}
@@ -213,6 +246,7 @@ export const VotePage: React.FC = () => {
                 {vote.options.map((opt, idx) => {
                   const ShapeIcon = CHOICE_SHAPES[idx % CHOICE_SHAPES.length];
                   const letter = CHOICE_LETTERS[idx % CHOICE_LETTERS.length];
+
                   return (
                     <button
                       key={opt.id}
@@ -221,7 +255,7 @@ export const VotePage: React.FC = () => {
                         backgroundColor: opt.color,
                         boxShadow: `0 10px 24px ${opt.color}40`,
                       }}
-                      className="w-full min-h-[84px] text-left rounded-2xl p-4 text-white border-2 border-white/60 transition-[filter,box-shadow] active:brightness-95 active:ring-2 active:ring-slate-900/30 flex items-center gap-4"
+                      className="w-full min-h-[84px] text-left rounded-2xl text-white border-2 border-white/60 transition-[filter,box-shadow] active:brightness-95 active:ring-2 active:ring-slate-900/30 p-4 flex items-center gap-3.5"
                     >
                       <div className="w-12 h-12 rounded-xl bg-black/25 border border-white/35 flex flex-col items-center justify-center shrink-0">
                         <ShapeIcon className="w-5 h-5 fill-current" aria-hidden="true" />
@@ -255,6 +289,7 @@ export const VotePage: React.FC = () => {
               {vote.options.map((opt) => {
                 const pct = vote.percentages[opt.id] ?? 0;
                 const isWin = vote.winnerOptionId === opt.id;
+                const optionImageUrl = getOptionImage(opt);
                 return (
                   <div
                     key={opt.id}
@@ -264,18 +299,35 @@ export const VotePage: React.FC = () => {
                         : 'bg-slate-50 border-slate-200 opacity-70'
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold text-sm mb-2">
-                      <span className="flex items-center gap-1.5 text-slate-900">
-                        {isWin && <Trophy className="w-4 h-4 text-amber-600" aria-hidden="true" />}
-                        {opt.label}
-                      </span>
-                      <span className="font-mono font-bold tabular-nums text-sky-700">{pct}%</span>
-                    </div>
-                    <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${pct}%`, backgroundColor: opt.color }}
-                      />
+                    <div className="flex items-center gap-3">
+                      {optionImageUrl && (
+                        <div className="w-11 h-11 rounded-lg overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
+                          <img
+                            src={optionImageUrl}
+                            alt={opt.label}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between font-bold text-sm mb-2 gap-2">
+                          <span className="flex items-center gap-1.5 text-slate-900 min-w-0">
+                            {isWin && (
+                              <Trophy className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="truncate">{opt.label}</span>
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-sky-700 shrink-0">
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%`, backgroundColor: opt.color }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 );
