@@ -103,6 +103,29 @@ class StageAudioEngine {
         this.playTone(ctx, masterGain, 'triangle', 293.66, 261.63, now + 0.2, 1.3, 0.25);
         break;
       }
+      case 'whoosh': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.32, 380, 2600);
+        break;
+      }
+      case 'ignite': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.75, 260, 1500);
+        this.playTone(ctx, masterGain, 'sine', 95, 55, now, 0.6, 0.5);
+        break;
+      }
+      case 'sizzle': {
+        this.playNoiseBurst(ctx, masterGain, now, 1.3, 3200, 5200);
+        break;
+      }
+      case 'ding': {
+        this.playTone(ctx, masterGain, 'triangle', 1046.5, 1046.5, now, 0.7, 0.45);
+        this.playTone(ctx, masterGain, 'sine', 1318.5, 1318.5, now + 0.1, 0.8, 0.3);
+        break;
+      }
+      case 'bite': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.07, 900, 600);
+        this.playNoiseBurst(ctx, masterGain, now + 0.1, 0.09, 1100, 500);
+        break;
+      }
     }
   }
 

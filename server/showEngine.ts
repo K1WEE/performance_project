@@ -2,6 +2,8 @@ import type {
   ActiveTransitionEvent,
   AudioTarget,
   CalibrationConfig,
+  CampfireGesture,
+  CampfireRuntimeState,
   ConnectedClientsInfo,
   GameStats,
   NetworkInfo,
@@ -15,6 +17,13 @@ import type {
   VoteRuntimeState,
 } from '../shared/types';
 import { DEFAULT_CALIBRATION, DEFAULT_SHOW_SCRIPT } from '../shared/defaultShow';
+import {
+  CAMPFIRE_STAGE_COUNT,
+  campfireAcceptsGesture,
+  cookStageForProgress,
+  createCampfireRuntime,
+  normalizeCampfireConfig,
+} from '../shared/campfire';
 
 export interface ShowEngineCallbacks {
   onStateChange?: (state: ShowRuntimeState) => void;
@@ -22,7 +31,12 @@ export interface ShowEngineCallbacks {
   onSfxTrigger?: (sfx: SfxName) => void;
   /** Called only when a Cue is actually taken live (not when it is merely edited). */
   onCueEnter?: (cue: SceneCue, index: number) => void;
+  /** Campfire countdown / cooking-stage ticks (phase changes go through onStateChange) */
+  onCampfireUpdate?: (campfire: CampfireRuntimeState | null) => void;
 }
+
+/** How often the grill countdown is checked */
+const CAMPFIRE_GRILL_TICK_MS = 200;
 
 export function clampStat(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -49,6 +63,9 @@ export class ShowEngine {
   private transition: TransitionConfig = { type: 'fade', durationMs: 300 };
   private lastTransition: ActiveTransitionEvent | null = null;
   private followVisibility: Record<string, boolean> = {};
+  private campfire: CampfireRuntimeState | null = null;
+  private campfireFishTimer: ReturnType<typeof setTimeout> | null = null;
+  private campfireGrillTimer: ReturnType<typeof setInterval> | null = null;
   private clients: ConnectedClientsInfo = {
     operators: 0,
     walls: 0,
@@ -95,6 +112,7 @@ export class ShowEngine {
       transition: { ...this.transition },
       lastTransition: this.lastTransition ? { ...this.lastTransition } : null,
       followVisibility: { ...this.followVisibility },
+      campfire: this.campfire ? { ...this.campfire } : null,
       clients: { ...this.clients },
       network: { ...this.network },
       calibration: structuredClone(this.calibration),
@@ -144,6 +162,7 @@ export class ShowEngine {
     } else if (this.vote?.status === 'idle') {
       this.vote = null;
     }
+    this.syncCampfireWithLiveCue();
     this.emitState();
   }
 
@@ -188,6 +207,7 @@ export class ShowEngine {
     this.fishCaughtTotal = 0;
     this.blackout = false;
     this.followVisibility = {};
+    this.initCampfireForCue(this.script.cues[0]);
     this.emitState();
   }
 
@@ -202,6 +222,7 @@ export class ShowEngine {
     this.fishCaughtCount = 0;
     this.followVisibility = {};
     const cue = this.script.cues[clamped];
+    this.initCampfireForCue(cue);
 
     const validTypes: TransitionType[] = ['cut', 'fade', 'fade_to_black'];
     const effectiveType =
@@ -447,8 +468,171 @@ export class ShowEngine {
     this.emitState();
   }
 
+  /**
+   * A camera gesture (or 'manual' from the Operator's button) during a campfire cue.
+   * Returns true when it moved the scene on.
+   */
+  public handleCampfireGesture(gesture: CampfireGesture | 'manual'): boolean {
+    const fire = this.campfire;
+    if (!fire) return false;
+    if (gesture !== 'manual' && !campfireAcceptsGesture(fire.phase, gesture)) return false;
+
+    switch (fire.phase) {
+      case 'collect':
+        fire.woodCollected = Math.min(fire.woodTotal, fire.woodCollected + 1);
+        this.callbacks.onSfxTrigger?.('whoosh');
+        if (fire.woodCollected >= fire.woodTotal) {
+          this.lightCampfire();
+        }
+        break;
+      case 'fire':
+        this.showCampfireFish();
+        break;
+      case 'fish':
+        this.startCampfireGrill();
+        break;
+      case 'grill':
+        this.finishCampfireGrill();
+        break;
+      case 'cooked':
+      case 'eating':
+        fire.bites = Math.min(fire.biteTotal, fire.bites + 1);
+        fire.phase = fire.bites >= fire.biteTotal ? 'done' : 'eating';
+        this.callbacks.onSfxTrigger?.('bite');
+        break;
+      default:
+        return false;
+    }
+    this.emitState();
+    return true;
+  }
+
+  /** Start the live campfire cue over from collecting wood */
+  public resetCampfire(): void {
+    this.initCampfireForCue(this.script.cues[this.currentCueIndex]);
+    this.emitState();
+  }
+
   public destroy(): void {
     this.clearVoteTimer();
+    this.clearCampfireTimers();
+  }
+
+  private initCampfireForCue(cue: SceneCue | undefined): void {
+    this.clearCampfireTimers();
+    this.campfire =
+      cue && cue.mode === 'campfire' ? createCampfireRuntime(cue.id, normalizeCampfireConfig(cue.campfireConfig)) : null;
+  }
+
+  /** After a script save: start/stop the campfire if the live cue's mode changed, keep progress otherwise */
+  private syncCampfireWithLiveCue(): void {
+    const cue = this.script.cues[this.currentCueIndex];
+    const isCampfire = cue?.mode === 'campfire';
+    if (!isCampfire) {
+      if (this.campfire) this.initCampfireForCue(undefined);
+      return;
+    }
+    if (!this.campfire || this.campfire.cueId !== cue.id) {
+      this.initCampfireForCue(cue);
+      return;
+    }
+    const config = normalizeCampfireConfig(cue.campfireConfig);
+    // Totals that are still ahead can follow the edit; finished steps stay finished
+    if (this.campfire.phase === 'collect') {
+      this.campfire.woodTotal = config.woodPositions.length;
+      if (this.campfire.woodCollected >= this.campfire.woodTotal) this.lightCampfire();
+    }
+    if (this.campfire.phase === 'collect' || this.campfire.phase === 'fire' || this.campfire.phase === 'fish') {
+      this.campfire.grillSec = config.grillSec;
+      this.campfire.remainingSec = config.grillSec;
+    }
+    if (this.campfire.phase !== 'done') {
+      this.campfire.biteTotal = Math.max(config.biteCount, this.campfire.bites + (this.campfire.phase === 'eating' ? 1 : 0));
+    }
+  }
+
+  private currentCampfireConfig() {
+    return normalizeCampfireConfig(this.script.cues[this.currentCueIndex]?.campfireConfig);
+  }
+
+  private lightCampfire(): void {
+    const fire = this.campfire;
+    if (!fire) return;
+    fire.phase = 'fire';
+    this.callbacks.onSfxTrigger?.('ignite');
+    const delayMs = this.currentCampfireConfig().fishDelaySec * 1000;
+    this.clearCampfireTimers();
+    const cueId = fire.cueId;
+    this.campfireFishTimer = setTimeout(() => {
+      this.campfireFishTimer = null;
+      if (this.campfire?.cueId === cueId && this.campfire.phase === 'fire') {
+        this.showCampfireFish();
+        this.emitState();
+      }
+    }, delayMs);
+  }
+
+  private showCampfireFish(): void {
+    if (!this.campfire) return;
+    this.clearCampfireTimers();
+    this.campfire.phase = 'fish';
+    this.callbacks.onSfxTrigger?.('splash');
+  }
+
+  private startCampfireGrill(): void {
+    const fire = this.campfire;
+    if (!fire) return;
+    this.clearCampfireTimers();
+    fire.phase = 'grill';
+    fire.cookStage = 0;
+    fire.remainingSec = fire.grillSec;
+    this.callbacks.onSfxTrigger?.('sizzle');
+
+    const startedAt = Date.now();
+    const durationMs = fire.grillSec * 1000;
+    this.campfireGrillTimer = setInterval(() => {
+      const live = this.campfire;
+      if (!live || live.phase !== 'grill') {
+        this.clearCampfireTimers();
+        return;
+      }
+      const elapsed = Date.now() - startedAt;
+      if (elapsed >= durationMs) {
+        this.finishCampfireGrill();
+        this.emitState();
+        return;
+      }
+      const remainingSec = Math.ceil((durationMs - elapsed) / 1000);
+      const cookStage = cookStageForProgress(elapsed / durationMs);
+      if (remainingSec !== live.remainingSec || cookStage !== live.cookStage) {
+        if (remainingSec !== live.remainingSec && remainingSec <= 3) {
+          this.callbacks.onSfxTrigger?.('vote_tick');
+        }
+        live.remainingSec = remainingSec;
+        live.cookStage = cookStage;
+        this.callbacks.onCampfireUpdate?.({ ...live });
+      }
+    }, CAMPFIRE_GRILL_TICK_MS);
+  }
+
+  private finishCampfireGrill(): void {
+    if (!this.campfire) return;
+    this.clearCampfireTimers();
+    this.campfire.phase = 'cooked';
+    this.campfire.cookStage = CAMPFIRE_STAGE_COUNT - 1;
+    this.campfire.remainingSec = 0;
+    this.callbacks.onSfxTrigger?.('ding');
+  }
+
+  private clearCampfireTimers(): void {
+    if (this.campfireFishTimer) {
+      clearTimeout(this.campfireFishTimer);
+      this.campfireFishTimer = null;
+    }
+    if (this.campfireGrillTimer) {
+      clearInterval(this.campfireGrillTimer);
+      this.campfireGrillTimer = null;
+    }
   }
 
   private buildVoteRuntime(cue: SceneCue, status: 'idle' | 'active'): VoteRuntimeState {

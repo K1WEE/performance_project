@@ -19,6 +19,8 @@ import type { GameStats, SceneCue, ShowRuntimeState, StatKey, VoteOption, WallBo
 import { getBoxStyle, getStatBarStyle, resolveBoxScale } from '@shared/boxStyles';
 import { WallCanvasBg } from './WallCanvasBg';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
+import { CampfireLayer } from './CampfireLayer';
+import { normalizeCampfireConfig } from '@shared/campfire';
 import { HudBox, StatBar } from './HudBox';
 import { SceneLayersOverlay } from './SceneLayersOverlay';
 
@@ -91,6 +93,9 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
     Boolean(cue.wallMedia.src);
   const followConfig =
     cue.mode === 'follow' && cue.followConfig?.display === 'wall' ? cue.followConfig : null;
+  const campfireConfig = cue.mode === 'campfire' ? normalizeCampfireConfig(cue.campfireConfig) : null;
+  const campfireRuntime =
+    variant === 'program' && state.campfire?.cueId === cue.id ? state.campfire : null;
 
   const telemetryBox = getBoxStyle(cue, 'telemetry');
   const clockBox = getBoxStyle(cue, 'clock');
@@ -160,6 +165,11 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
           visibility={variant === 'program' ? state.followVisibility : {}}
           className="z-[15]"
         />
+      )}
+
+      {/* CAMPFIRE MODE: wood → fire → grilled fish → eaten (above HUD, below vote overlay) */}
+      {campfireConfig?.display === 'wall' && (
+        <CampfireLayer config={campfireConfig} runtime={campfireRuntime} className="z-[15]" />
       )}
 
       {/* LAYER 2: LOBBY MODE — Bright Daylight Welcome */}

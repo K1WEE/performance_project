@@ -10,7 +10,9 @@ import type {
   WallBuiltinPreset,
 } from '@shared/types';
 import { createDefaultFollowConfig } from '@shared/follow';
+import { normalizeCampfireConfig } from '@shared/campfire';
 import { FollowEditorSection } from './FollowEditorSection';
+import { CampfireEditorSection } from './CampfireEditorSection';
 import { BoxStyleEditorSection, ImagePicker } from './BoxStyleEditorSection';
 
 interface CueEditorModalProps {
@@ -33,6 +35,11 @@ const SFX_OPTIONS: Array<{ value: '' | SfxName; label: string }> = [
   { value: 'warning', label: 'Arsenic Warning' },
   { value: 'heartbeat', label: 'Heartbeat Tension' },
   { value: 'ending', label: 'Ending Chord' },
+  { value: 'whoosh', label: 'Whoosh (เก็บฟืน)' },
+  { value: 'ignite', label: 'Fire Ignite (ไฟติด)' },
+  { value: 'sizzle', label: 'Sizzle (ปลาลงไฟ)' },
+  { value: 'ding', label: 'Ding (สุกแล้ว)' },
+  { value: 'bite', label: 'Bite (กัดกิน)' },
 ];
 
 export const CueEditorModal: React.FC<CueEditorModalProps> = ({
@@ -47,6 +54,9 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
     const initial = structuredClone(cue);
     if (initial.mode === 'follow' && !initial.followConfig) {
       initial.followConfig = createDefaultFollowConfig();
+    }
+    if (initial.mode === 'campfire') {
+      initial.campfireConfig = normalizeCampfireConfig(initial.campfireConfig);
     }
     return initial;
   });
@@ -231,6 +241,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       nextMode === 'follow' && !draft.followConfig
                         ? createDefaultFollowConfig()
                         : draft.followConfig,
+                    campfireConfig:
+                      nextMode === 'campfire' ? normalizeCampfireConfig(draft.campfireConfig) : draft.campfireConfig,
                   });
                   if (nextMode === 'vote') ensureVoteConfig();
                 }}
@@ -241,6 +253,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 <option value="vote">Vote (เปิดโหวตสไตล์ Kahoot)</option>
                 <option value="fishing">Fishing (มินิเกมจับปลาบนพื้น)</option>
                 <option value="follow">Follow (กล้องจับตัวคน + ภาพตามตัว)</option>
+                <option value="campfire">Campfire (ก่อไฟปิ้งปลา — กวาดแขนเก็บฟืน ปิ้งปลา แล้วกิน)</option>
                 <option value="ending">Ending (บทสรุปจบโชว์)</option>
               </select>
             </div>
@@ -274,6 +287,20 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
               onUploadMedia={onUploadMedia}
               previewBackgroundSrc={
                 draft.followConfig.display === 'wall' && draft.wallMedia.type === 'image'
+                  ? draft.wallMedia.src || undefined
+                  : undefined
+              }
+            />
+          )}
+
+          {draft.mode === 'campfire' && draft.campfireConfig && (
+            <CampfireEditorSection
+              config={draft.campfireConfig}
+              onChange={(campfireConfig) => setDraft((prev) => ({ ...prev, campfireConfig }))}
+              imageAssets={imageAssets}
+              onUploadMedia={onUploadMedia}
+              previewBackgroundSrc={
+                draft.campfireConfig.display === 'wall' && draft.wallMedia.type === 'image'
                   ? draft.wallMedia.src || undefined
                   : undefined
               }

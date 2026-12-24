@@ -19,6 +19,7 @@ import {
   Eye,
   EyeOff,
   Fish,
+  Flame,
   Grid,
   GripHorizontal,
   GripVertical,
@@ -67,6 +68,13 @@ import type {
 import { IDENTITY_CORNERS } from '@shared/homography';
 import { PersonTracker } from '@shared/personTracker';
 import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
+import {
+  ArmSwipeDetector,
+  bodyUnit,
+  campfireAcceptsGesture,
+  normalizeCampfireConfig,
+  type ArmPose,
+} from '@shared/campfire';
 import { getBoxStyle, patchBoxStyle, resolveBoxScale } from '@shared/boxStyles';
 import { useShowSocket } from '../lib/socket';
 import { stageAudio } from '../lib/audioEngine';
@@ -75,6 +83,7 @@ import { drawDetections, drawTag } from '../lib/drawDetections';
 import { CueEditorModal } from '../components/CueEditorModal';
 import { BoxScaleSlider } from '../components/BoxStyleEditorSection';
 import { FollowControlPanel } from '../components/FollowControlPanel';
+import { CampfireControlPanel, type CampfireGestureLog } from '../components/CampfireControlPanel';
 import {
   CameraDetectionSummary,
   EMPTY_DETECTION_SUMMARY,
@@ -85,7 +94,7 @@ import { ObsAudioMixer } from '../components/ObsAudioMixer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FloorTextStyleEditor } from '../components/FloorTextStyleEditor';
 
-type SourcesTab = 'layers' | 'vote' | 'follow' | 'floor';
+type SourcesTab = 'layers' | 'vote' | 'follow' | 'campfire' | 'floor';
 type MixerTab = 'mixer' | 'stats' | 'sfx';
 type SetupTab = 'transition' | 'camera' | 'warp' | 'network';
 type PreviewFeed = MonitorFeed | 'camera';
@@ -115,6 +124,7 @@ const MODE_BADGE: Record<CueMode, string> = {
   vote: 'bg-amber-950/90 text-amber-300 border-amber-700/60',
   fishing: 'bg-emerald-950/90 text-emerald-300 border-emerald-700/60',
   follow: 'bg-violet-950/90 text-violet-300 border-violet-700/60',
+  campfire: 'bg-orange-950/90 text-orange-300 border-orange-700/60',
   ending: 'bg-rose-950/90 text-rose-300 border-rose-700/60',
 };
 
@@ -126,6 +136,22 @@ const QUICK_SFX: Array<{ sfx: SfxName; label: string; icon: React.ReactNode }> =
   { sfx: 'vote_start', label: 'Vote', icon: <Bell className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" /> },
   { sfx: 'ending', label: 'Ending', icon: <Music2 className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" /> },
 ];
+
+/** The person nearest the camera (biggest body) — the one whose arm gestures count */
+function pickPrimaryArms(arms: ArmPose[]): ArmPose | null {
+  let best: ArmPose | null = null;
+  let bestSize = 0;
+  for (const a of arms) {
+    const size = bodyUnit(a) ?? 0;
+    if (size > bestSize) {
+      best = a;
+      bestSize = size;
+    }
+  }
+  return best;
+}
+
+const GESTURE_FLASH: Record<'up' | 'side', string> = { up: 'SWEEP UP ↑', side: 'SWEEP ↔' };
 
 const TRANSITION_LABELS: Record<TransitionType, string> = {
   cut: 'Cut',
@@ -181,6 +207,10 @@ export const OperatorPage: React.FC = () => {
   const personTrackerRef = useRef(new PersonTracker());
   const followCueIdRef = useRef<string | null>(null);
   const resetFollowOrderRef = useRef(false);
+  const swipeDetectorRef = useRef(new ArmSwipeDetector());
+  const campfireCueIdRef = useRef<string | null>(null);
+  const gestureFlashRef = useRef<{ text: string; color: string; until: number } | null>(null);
+  const [lastCampfireGesture, setLastCampfireGesture] = useState<CampfireGestureLog | null>(null);
   const detectionSummaryRef = useRef<DetectionSummary>(EMPTY_DETECTION_SUMMARY);
   const streamRef = useRef<MediaStream | null>(null);
   const stateRef = useRef(state);
@@ -486,6 +516,44 @@ export const OperatorPage: React.FC = () => {
             } else {
               followCueIdRef.current = null;
             }
+
+            // CAMPFIRE: fast arm sweeps of the nearest person move the scene on
+            if (liveCue?.mode === 'campfire') {
+              if (campfireCueIdRef.current !== liveCue.id) {
+                swipeDetectorRef.current.reset();
+                campfireCueIdRef.current = liveCue.id;
+              }
+              const arms = pickPrimaryArms(result.arms);
+              const sensitivity = normalizeCampfireConfig(liveCue.campfireConfig).swipeSensitivity;
+              const swipe = swipeDetectorRef.current.update(arms, now, sensitivity);
+              for (const wrist of [arms?.leftWrist, arms?.rightWrist]) {
+                if (!wrist) continue;
+                ctx.fillStyle = '#f97316';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(wrist.x * cw, wrist.y * ch, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              }
+              if (swipe) {
+                const phase = stateRef.current?.campfire?.phase;
+                const accepted = phase ? campfireAcceptsGesture(phase, swipe.gesture) : false;
+                if (accepted) socket.emit('campfire:gesture', { gesture: swipe.gesture });
+                setLastCampfireGesture({ ...swipe, at: Date.now(), accepted });
+                gestureFlashRef.current = {
+                  text: `${GESTURE_FLASH[swipe.gesture]}${accepted ? '' : ' (ไม่นับ)'}`,
+                  color: accepted ? '#16a34a' : '#b45309',
+                  until: now + 800,
+                };
+              }
+              const flash = gestureFlashRef.current;
+              if (flash && flash.until > now) {
+                drawTag(ctx, flash.text, cw / 2 - 50, 26, flash.color);
+              }
+            } else {
+              campfireCueIdRef.current = null;
+            }
             ctx.restore();
 
             if (result.pointers.length > 0) {
@@ -785,6 +853,21 @@ export const OperatorPage: React.FC = () => {
             },
           };
         })
+      : []),
+    ...(inspectedCue.mode === 'campfire'
+      ? (() => {
+          const cf = normalizeCampfireConfig(inspectedCue.campfireConfig);
+          return [
+            {
+              id: 'campfire',
+              label: 'Campfire: ก่อไฟปิ้งปลา',
+              sublabel: `${cf.display.toUpperCase()} • ฟืน ${cf.woodPositions.length} • ปิ้ง ${cf.grillSec}s • กิน ${cf.biteCount} คำ`,
+              icon: <Flame className="w-3.5 h-3.5 text-orange-400" aria-hidden="true" />,
+              visible: true,
+              canToggle: false,
+            },
+          ] as SourceListItem[];
+        })()
       : []),
     {
       id: 'floor-fishing',
@@ -1496,6 +1579,7 @@ export const OperatorPage: React.FC = () => {
                   ['layers', 'Layers', false],
                   ['vote', 'Vote', Boolean(currentCue.voteConfig)],
                   ['follow', 'Follow', currentCue.mode === 'follow'],
+                  ['campfire', 'Fire', currentCue.mode === 'campfire'],
                   ['floor', 'Floor', currentCue.floorSettings.fishingActive],
                 ] as Array<[SourcesTab, string, boolean]>
               ).map(([id, label, hot]) => (
@@ -1743,6 +1827,39 @@ export const OperatorPage: React.FC = () => {
               ) : (
                 <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
                   ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-violet-300">follow</span> (ปัจจุบัน: {currentCue.mode})
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: CAMPFIRE (ก่อไฟปิ้งปลา) — STEPS, MANUAL ADVANCE & GESTURE MONITOR */}
+          {sourcesTab === 'campfire' && (
+            <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24]">
+              {currentCue.mode === 'campfire' ? (
+                <CampfireControlPanel
+                  cue={currentCue}
+                  runtime={state.campfire?.cueId === currentCue.id ? state.campfire : null}
+                  cameraActive={cameraActive}
+                  trackingMode={calibration.cameraCalibration.mode}
+                  lastGesture={lastCampfireGesture}
+                  onAdvance={() => socket.emit('operator:campfireAdvance')}
+                  onReset={() => socket.emit('operator:campfireReset')}
+                  onSwitchTrackingMode={(mode) =>
+                    updateCalibration((c) => {
+                      c.cameraCalibration.mode = mode;
+                      return c;
+                    })
+                  }
+                  onSensitivityChange={(value) =>
+                    updateCueByIndex(state.currentCueIndex, (cue) => {
+                      cue.campfireConfig = { ...normalizeCampfireConfig(cue.campfireConfig), swipeSensitivity: value };
+                      return cue;
+                    })
+                  }
+                />
+              ) : (
+                <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
+                  ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-orange-300">campfire</span> (ปัจจุบัน: {currentCue.mode})
                 </div>
               )}
             </div>

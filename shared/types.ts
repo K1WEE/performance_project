@@ -42,7 +42,71 @@ export interface WallMediaConfig {
   builtinPreset?: WallBuiltinPreset;
 }
 
-export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'ending';
+export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'campfire' | 'ending';
+
+/**
+ * Campfire cue ("ก่อไฟปิ้งปลา"): sweep an arm up to collect wood into a pile, the pile catches
+ * fire, sweep the fish onto the fire, wait for it to grill (5 cooking stages), then move an arm
+ * again to bite it away piece by piece. All positions are centers, 0..1 of the screen.
+ */
+export interface CampfireCueSettings {
+  display: 'wall' | 'floor';
+  /** Wood image for every piece ('' = built-in log drawing) */
+  woodSrc: string;
+  /** Width of each waiting wood piece, % of screen width */
+  woodWidthPercent: number;
+  /** Where each wood piece waits; the number of pieces = how many sweeps are needed */
+  woodPositions: Point[];
+  /** Where collected wood gathers */
+  pileX: number;
+  pileY: number;
+  /** Width of each wood piece once it is in the pile, % of screen width */
+  pileWidthPercent: number;
+  /** Fire image, e.g. an animated GIF/WebP ('' = built-in animated flame) */
+  fireSrc: string;
+  fireX: number;
+  fireY: number;
+  fireWidthPercent: number;
+  /** 5 cooking stages: [0] raw (shown when the fish appears) ... [4] perfectly cooked. '' = previous image, tinted */
+  fishStages: string[];
+  fishWidthPercent: number;
+  /** Where the fish pops up (side of the screen) */
+  fishStartX: number;
+  fishStartY: number;
+  /** Where the fish sits over the fire while it grills */
+  fishGrillX: number;
+  fishGrillY: number;
+  /** Seconds between the fire lighting and the fish appearing */
+  fishDelaySec: number;
+  /** Grill countdown, seconds */
+  grillSec: number;
+  /** Arm moves (bites) needed to eat the whole fish */
+  biteCount: number;
+  /** 1 (needs a big fast sweep) .. 10 (a small sweep is enough) */
+  swipeSensitivity: number;
+  /** Show the step-by-step instruction text on screen */
+  showHints: boolean;
+}
+
+/** collect wood → fire lit → fish appears → grilling (countdown) → cooked → eating → done (faded out) */
+export type CampfirePhase = 'collect' | 'fire' | 'fish' | 'grill' | 'cooked' | 'eating' | 'done';
+
+/** Arm gesture seen by the camera: a fast sweep up, or a fast sweep sideways */
+export type CampfireGesture = 'up' | 'side';
+
+export interface CampfireRuntimeState {
+  cueId: string;
+  phase: CampfirePhase;
+  woodCollected: number;
+  woodTotal: number;
+  grillSec: number;
+  /** Whole seconds left on the grill countdown */
+  remainingSec: number;
+  /** 0 (raw) .. 4 (cooked) */
+  cookStage: number;
+  bites: number;
+  biteTotal: number;
+}
 
 /** An image that follows one tracked person in a `follow` cue. */
 export interface FollowObject {
@@ -105,7 +169,12 @@ export type SfxName =
   | 'warning'
   | 'heartbeat'
   | 'transition'
-  | 'ending';
+  | 'ending'
+  | 'whoosh'
+  | 'ignite'
+  | 'sizzle'
+  | 'ding'
+  | 'bite';
 
 /** The boxes drawn on the wall HUD that can be hidden or re-skinned per cue */
 export type WallBoxKey = 'telemetry' | 'clock' | 'qrBadge' | 'vote' | 'banner';
@@ -296,6 +365,7 @@ export interface SceneCue {
   audio: AudioCueSettings;
   voteConfig?: VoteConfig;
   followConfig?: FollowCueSettings;
+  campfireConfig?: CampfireCueSettings;
   /** Per-cue look of the wall boxes, stat bars (hide / frame images) */
   boxStyles?: CueBoxStyles;
   /** Optional movable overlays rendered above the wall background. */
@@ -482,6 +552,8 @@ export interface ShowRuntimeState {
   lastTransition: ActiveTransitionEvent | null;
   /** Live show/hide overrides for the current cue's follow objects (objectId -> visible) */
   followVisibility: Record<string, boolean>;
+  /** Progress of the current campfire cue (null on other cues) */
+  campfire: CampfireRuntimeState | null;
   clients: ConnectedClientsInfo;
   network: NetworkInfo;
   calibration: CalibrationConfig;

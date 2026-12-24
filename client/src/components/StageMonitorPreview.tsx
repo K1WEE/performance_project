@@ -10,6 +10,8 @@ import type {
   TrackingPointer,
 } from '@shared/types';
 import { FollowObjectsLayer } from './FollowObjectsLayer';
+import { CampfireLayer } from './CampfireLayer';
+import { normalizeCampfireConfig } from '@shared/campfire';
 import { FloorRiverCanvas } from './FloorRiverCanvas';
 import { WallStageView } from './WallStageView';
 
@@ -121,6 +123,7 @@ const FloorMiniPreview: React.FC<{
   const interactive = variant === 'program' && Boolean(onManualFloorPointer);
   const followConfig =
     cue.mode === 'follow' && cue.followConfig?.display === 'floor' ? cue.followConfig : null;
+  const campfireConfig = cue.mode === 'campfire' ? normalizeCampfireConfig(cue.campfireConfig) : null;
 
   const emitPoint = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onManualFloorPointer) return;
@@ -160,6 +163,14 @@ const FloorMiniPreview: React.FC<{
           config={followConfig}
           visibility={variant === 'program' ? state.followVisibility : {}}
           showPeople={variant === 'program'}
+          className="z-10"
+        />
+      )}
+
+      {campfireConfig?.display === 'floor' && (
+        <CampfireLayer
+          config={campfireConfig}
+          runtime={variant === 'program' && state.campfire?.cueId === cue.id ? state.campfire : null}
           className="z-10"
         />
       )}

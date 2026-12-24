@@ -12,6 +12,7 @@ import {
   projectPoint,
 } from '@shared/homography';
 import type { PersonDetection } from '@shared/personTracker';
+import type { ArmPose } from '@shared/campfire';
 
 export interface TrackerDebugPoint {
   id: string;
@@ -54,6 +55,8 @@ export interface TrackerFrameResult {
   people: PersonDetection[];
   /** Faces found (only when face detection is on) */
   faces: TrackerFace[];
+  /** Wrists / shoulders / hips of every person (pose modes only, camera coords) — for arm gestures */
+  arms: ArmPose[];
   statusMessage?: string;
 }
 
@@ -63,6 +66,7 @@ const emptyResult = (statusMessage?: string): TrackerFrameResult => ({
   bodies: [],
   people: [],
   faces: [],
+  arms: [],
   ...(statusMessage ? { statusMessage } : {}),
 });
 
@@ -660,6 +664,7 @@ export class StageCameraTracker {
     }
 
     const people: PersonDetection[] = [];
+    const arms: ArmPose[] = [];
     for (const p of poses) {
       const pick = (idx: number) => {
         const lm = p[idx];
@@ -676,6 +681,14 @@ export class StageCameraTracker {
       });
       const mappedPerson = headTop ? this.mapPerson(headTop, H) : null;
       if (mappedPerson) people.push(mappedPerson);
+      arms.push({
+        leftWrist: pick(15),
+        rightWrist: pick(16),
+        leftShoulder: pick(11),
+        rightShoulder: pick(12),
+        leftHip: pick(23),
+        rightHip: pick(24),
+      });
     }
 
     const targets = this.selectMediaPipeTargets(pose, config.poseTarget, toCam);
@@ -690,7 +703,7 @@ export class StageCameraTracker {
       }
     }
 
-    return { pointers, debugPoints, bodies, people, faces: [] };
+    return { pointers, debugPoints, bodies, people, faces: [], arms };
   }
 
   private selectMediaPipeTargets(
@@ -794,6 +807,7 @@ export class StageCameraTracker {
     }
 
     const people: PersonDetection[] = [];
+    const arms: ArmPose[] = [];
     for (const p of poses) {
       const pick = (name: string) => {
         const kp = p.keypoints.find((k) => k.name === name && (k.confidence ?? k.score ?? 0) > 0.3);
@@ -810,6 +824,14 @@ export class StageCameraTracker {
       });
       const mappedPerson = headTop ? this.mapPerson(headTop, H) : null;
       if (mappedPerson) people.push(mappedPerson);
+      arms.push({
+        leftWrist: pick('left_wrist'),
+        rightWrist: pick('right_wrist'),
+        leftShoulder: pick('left_shoulder'),
+        rightShoulder: pick('right_shoulder'),
+        leftHip: pick('left_hip'),
+        rightHip: pick('right_hip'),
+      });
     }
 
     const findKp = (name: string) =>
@@ -851,7 +873,7 @@ export class StageCameraTracker {
       }
     }
 
-    return { pointers, debugPoints, bodies, people, faces: [] };
+    return { pointers, debugPoints, bodies, people, faces: [], arms };
   }
 
   private processColorBlob(
@@ -902,6 +924,7 @@ export class StageCameraTracker {
       bodies: [],
       people: [],
       faces: [],
+      arms: [],
     };
   }
 
@@ -962,6 +985,7 @@ export class StageCameraTracker {
       bodies: [],
       people: [],
       faces: [],
+      arms: [],
     };
   }
 }

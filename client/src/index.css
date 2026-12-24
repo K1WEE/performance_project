@@ -451,6 +451,160 @@ input[type='range'].obs-vslider {
   accent-color: #4e7cf5;
 }
 
+/* ---------------------------------------------------------------------------
+   CAMPFIRE CUE (ก่อไฟปิ้งปลา)
+   --------------------------------------------------------------------------- */
+@keyframes cfBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6%) rotate(2deg);
+  }
+}
+@keyframes cfIgnite {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes cfFlickerA {
+  0% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  100% {
+    transform: scale(0.94, 1.08) skewX(3deg);
+  }
+}
+@keyframes cfFlickerB {
+  0% {
+    transform: scale(1.03, 0.96) skewX(-3deg);
+  }
+  100% {
+    transform: scale(0.95, 1.1) skewX(2deg);
+  }
+}
+@keyframes cfGlow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+@keyframes cfEmber {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--cf-drift, 0), -320%) scale(0.4);
+  }
+}
+@keyframes cfPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes cfSmoke {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--cf-drift, 0px)), -260%) scale(1.6);
+  }
+}
+@keyframes cfCrumb {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--cf-dx)), calc(-50% + var(--cf-dy))) scale(0.5);
+  }
+}
+@keyframes cfHintIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.cf-bob {
+  animation: cfBob 2.4s ease-in-out infinite;
+}
+.cf-ignite {
+  transform-origin: 50% 90%;
+  animation: cfIgnite 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cf-flicker-a {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cfFlickerA 0.55s ease-in-out infinite alternate;
+}
+.cf-flicker-b {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cfFlickerB 0.42s ease-in-out infinite alternate;
+}
+.cf-flicker-img {
+  transform-origin: 50% 100%;
+  animation: cfFlickerA 0.7s ease-in-out infinite alternate;
+}
+.cf-glow {
+  animation: cfGlow 1.4s ease-in-out infinite;
+}
+.cf-ember {
+  animation: cfEmber 1.8s ease-out infinite;
+}
+.cf-pop {
+  animation: cfPop 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cf-smoke {
+  animation: cfSmoke 2.6s ease-out infinite;
+}
+.cf-crumb {
+  animation: cfCrumb 0.7s ease-out forwards;
+}
+.cf-hint {
+  animation: cfHintIn 0.4s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-danger-pulse,
