@@ -23,6 +23,8 @@ import { CampfireLayer } from './CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { AdBreakLayer } from './AdBreakLayer';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { MoleWallPanel } from './MoleWallPanel';
 import { HudBox, StatBar } from './HudBox';
 import { SceneLayersOverlay } from './SceneLayersOverlay';
 
@@ -102,6 +104,7 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
   const adBreakConfig = cue.mode === 'adbreak' ? normalizeAdBreakConfig(cue.adBreakConfig) : null;
   const adBreakRuntime =
     variant === 'program' && state.adBreak?.cueId === cue.id ? state.adBreak : null;
+  const whackMoleConfig = cue.mode === 'whackmole' ? normalizeWhackMoleConfig(cue.whackMoleConfig) : null;
   const campfireRuntime =
     variant === 'program' && state.campfire?.cueId === cue.id ? state.campfire : null;
 
@@ -187,6 +190,14 @@ export const WallStageView: React.FC<WallStageViewProps> = ({
           runtime={adBreakRuntime}
           clickToCatch={adClickToCatch}
           className="z-[40]"
+        />
+      )}
+
+      {/* WHACK-A-MOLE: the game is on the floor; the wall shows countdown and score */}
+      {whackMoleConfig?.showWallPanel && (
+        <MoleWallPanel
+          config={whackMoleConfig}
+          runtime={variant === 'program' && state.whackMole?.cueId === cue.id ? state.whackMole : null}
         />
       )}
 

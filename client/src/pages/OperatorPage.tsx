@@ -45,6 +45,7 @@ import {
   Video,
   Volume2,
   Megaphone,
+  Hammer,
 } from 'lucide-react';
 import type {
   AudioTarget,
@@ -69,6 +70,8 @@ import type {
 import { IDENTITY_CORNERS, computeHomography } from '@shared/homography';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { AdCatcher, bodiesToScreen } from '../lib/adCatcher';
+import { StompDetector, normalizeWhackMoleConfig } from '@shared/whackMole';
+import { moleElapsed, peopleOnFloor } from '../lib/moleTracking';
 import { PersonTracker } from '@shared/personTracker';
 import { FOLLOW_PLACEHOLDER_COLORS, isFollowObjectVisible } from '@shared/follow';
 import {
@@ -88,6 +91,7 @@ import { BoxScaleSlider } from '../components/BoxStyleEditorSection';
 import { FollowControlPanel } from '../components/FollowControlPanel';
 import { CampfireControlPanel, type CampfireGestureLog } from '../components/CampfireControlPanel';
 import { AdBreakControlPanel } from '../components/AdBreakControlPanel';
+import { WhackMoleControlPanel } from '../components/WhackMoleControlPanel';
 import {
   CameraDetectionSummary,
   EMPTY_DETECTION_SUMMARY,
@@ -98,7 +102,7 @@ import { ObsAudioMixer } from '../components/ObsAudioMixer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FloorTextStyleEditor } from '../components/FloorTextStyleEditor';
 
-type SourcesTab = 'layers' | 'vote' | 'follow' | 'campfire' | 'ad' | 'floor';
+type SourcesTab = 'layers' | 'vote' | 'follow' | 'campfire' | 'ad' | 'mole' | 'floor';
 type MixerTab = 'mixer' | 'stats' | 'sfx';
 type SetupTab = 'transition' | 'camera' | 'warp' | 'network';
 type PreviewFeed = MonitorFeed | 'camera';
@@ -130,6 +134,7 @@ const MODE_BADGE: Record<CueMode, string> = {
   follow: 'bg-violet-950/90 text-violet-300 border-violet-700/60',
   campfire: 'bg-orange-950/90 text-orange-300 border-orange-700/60',
   adbreak: 'bg-yellow-950/90 text-yellow-300 border-yellow-700/60',
+  whackmole: 'bg-lime-950/90 text-lime-300 border-lime-700/60',
   ending: 'bg-rose-950/90 text-rose-300 border-rose-700/60',
 };
 
@@ -216,6 +221,7 @@ export const OperatorPage: React.FC = () => {
   const campfireCueIdRef = useRef<string | null>(null);
   const adCatcherRef = useRef(new AdCatcher());
   const adCatchCountRef = useRef(0);
+  const stompDetectorRef = useRef(new StompDetector());
   const gestureFlashRef = useRef<{ text: string; color: string; until: number } | null>(null);
   const [lastCampfireGesture, setLastCampfireGesture] = useState<CampfireGestureLog | null>(null);
   const detectionSummaryRef = useRef<DetectionSummary>(EMPTY_DETECTION_SUMMARY);
@@ -329,6 +335,25 @@ export const OperatorPage: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [socket, editingCueIndex, studioMode, previewCueIndex]);
+
+  // Whack-a-mole hotkeys: 1-9 = hole number, numpad = same position as on the floor
+  const moleLive = state?.currentCue.mode === 'whackmole';
+  useEffect(() => {
+    if (!moleLive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (editingCueIndex !== null || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const key = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+      if (!key) return;
+      const n = Number(key[2]) - 1;
+      // The numpad has 7-8-9 on top
+      const hole = key[1] === 'Digit' ? n : (2 - Math.floor(n / 3)) * 3 + (n % 3);
+      socket.emit('mole:whack', { hole });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [socket, moleLive, editingCueIndex]);
 
   // Resizable dock divider mouse listeners
   useEffect(() => {
@@ -577,6 +602,26 @@ export const OperatorPage: React.FC = () => {
               }
               if (caught.length > 0) {
                 gestureFlashRef.current = { text: `รับได้ +${caught.length}`, color: '#16a34a', until: now + 600 };
+              }
+              const flash = gestureFlashRef.current;
+              if (flash && flash.until > now) drawTag(ctx, flash.text, cw / 2 - 40, 26, flash.color);
+            }
+
+            // WHACK-A-MOLE: shadows under people on the floor, and feet on moles
+            if (liveCue?.mode === 'whackmole') {
+              const moleConfig = normalizeWhackMoleConfig(liveCue.whackMoleConfig);
+              const game = stateRef.current?.whackMole;
+              const people = peopleOnFloor(result, computeHomography(cal.corners, IDENTITY_CORNERS));
+              if (moleConfig.showShadow) socket.volatile.emit('mole:shadows', { people });
+              if (game?.cueId === liveCue.id && game.phase === 'playing') {
+                const feet = people.flatMap((p) => p.feet);
+                const moleIds = stompDetectorRef.current.update(feet, game.moles, moleElapsed(game), moleConfig);
+                if (moleIds.length > 0) {
+                  socket.emit('mole:stomp', { runId: game.runId, moleIds });
+                  gestureFlashRef.current = { text: `เหยียบโดน +${moleIds.length}`, color: '#16a34a', until: now + 600 };
+                }
+              } else {
+                stompDetectorRef.current.reset();
               }
               const flash = gestureFlashRef.current;
               if (flash && flash.until > now) drawTag(ctx, flash.text, cw / 2 - 40, 26, flash.color);
@@ -905,6 +950,21 @@ export const OperatorPage: React.FC = () => {
               label: 'Ad Break: โฆษณาคั่น',
               sublabel: `${ad.display.toUpperCase()} • ${ad.durationSec}s • ของ ${ad.objects.length} แบบ • สูงสุด ${ad.maxOnScreen} ชิ้น`,
               icon: <Megaphone className="w-3.5 h-3.5 text-yellow-400" aria-hidden="true" />,
+              visible: true,
+              canToggle: false,
+            },
+          ] as SourceListItem[];
+        })()
+      : []),
+    ...(inspectedCue.mode === 'whackmole'
+      ? (() => {
+          const mole = normalizeWhackMoleConfig(inspectedCue.whackMoleConfig);
+          return [
+            {
+              id: 'whackmole',
+              label: 'Whack-a-Mole: ตีตุ่น',
+              sublabel: `FLOOR • เตรียมตัว ${mole.prepSec}s + เล่น ${mole.playSec}s • ตุ่นอยู่ ${mole.staySecMin}–${mole.staySecMax}s`,
+              icon: <Hammer className="w-3.5 h-3.5 text-lime-400" aria-hidden="true" />,
               visible: true,
               canToggle: false,
             },
@@ -1623,6 +1683,7 @@ export const OperatorPage: React.FC = () => {
                   ['follow', 'Follow', currentCue.mode === 'follow'],
                   ['campfire', 'Fire', currentCue.mode === 'campfire'],
                   ['ad', 'Ad', currentCue.mode === 'adbreak'],
+                  ['mole', 'Mole', currentCue.mode === 'whackmole'],
                   ['floor', 'Floor', currentCue.floorSettings.fishingActive],
                 ] as Array<[SourcesTab, string, boolean]>
               ).map(([id, label, hot]) => (
@@ -1932,6 +1993,36 @@ export const OperatorPage: React.FC = () => {
               ) : (
                 <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
                   ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-yellow-300">adbreak</span> (ปัจจุบัน: {currentCue.mode})
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: WHACK-A-MOLE (ตีตุ่น) — WHACK PAD, TIMER, SCORE */}
+          {sourcesTab === 'mole' && (
+            <div className="flex-1 overflow-y-auto p-2 bg-[#1a1d24]">
+              {currentCue.mode === 'whackmole' ? (
+                <WhackMoleControlPanel
+                  cue={currentCue}
+                  runtime={state.whackMole?.cueId === currentCue.id ? state.whackMole : null}
+                  cameraActive={cameraActive}
+                  trackingMode={calibration.cameraCalibration.mode}
+                  voters={state.clients.voters}
+                  onWhack={(hole) => socket.emit('mole:whack', { hole })}
+                  onPop={(hole) => socket.emit('operator:molePop', { hole })}
+                  onStartNow={() => socket.emit('operator:moleStartNow')}
+                  onEndNow={() => socket.emit('operator:moleEndNow')}
+                  onRestart={() => socket.emit('operator:moleRestart')}
+                  onToggleShadow={(on) =>
+                    updateCueByIndex(state.currentCueIndex, (cue) => {
+                      cue.whackMoleConfig = { ...normalizeWhackMoleConfig(cue.whackMoleConfig), showShadow: on };
+                      return cue;
+                    })
+                  }
+                />
+              ) : (
+                <div className="text-[11px] text-[#98a0b3] bg-[#212530] border border-[#313646] rounded p-3">
+                  ฉาก Live ตอนนี้ไม่ได้อยู่ในโหมด <span className="font-mono text-lime-300">whackmole</span> (ปัจจุบัน: {currentCue.mode})
                 </div>
               )}
             </div>

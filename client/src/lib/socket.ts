@@ -9,7 +9,9 @@ import type {
   SfxName,
   TrackingPointer,
   VoteRuntimeState,
+  WhackMoleRuntimeState,
 } from '@shared/types';
+import { noteMoleRuntime } from './moleTracking';
 
 export type ClientRole = 'operator' | 'wall' | 'floor' | 'voter';
 
@@ -61,6 +63,7 @@ export function useShowSocket(role: ClientRole) {
     const onDisconnect = () => setConnected(false);
 
     const onStateSync = (nextState: ShowRuntimeState) => {
+      if (nextState.whackMole) noteMoleRuntime(nextState.whackMole);
       setState(nextState);
     };
 
@@ -74,6 +77,11 @@ export function useShowSocket(role: ClientRole) {
 
     const onAdUpdate = (adBreak: AdBreakRuntimeState | null) => {
       setState((prev) => (prev ? { ...prev, adBreak } : prev));
+    };
+
+    const onMoleUpdate = (whackMole: WhackMoleRuntimeState) => {
+      noteMoleRuntime(whackMole);
+      setState((prev) => (prev ? { ...prev, whackMole } : prev));
     };
 
     const onSfx = (payload: { sfx: SfxName; timestamp: number }) => {
@@ -115,6 +123,7 @@ export function useShowSocket(role: ClientRole) {
     socket.on('vote:update', onVoteUpdate);
     socket.on('campfire:update', onCampfireUpdate);
     socket.on('ad:update', onAdUpdate);
+    socket.on('mole:update', onMoleUpdate);
     socket.on('audio:sfx', onSfx);
     socket.on('floor:pointers', onFloorPointers);
     socket.on('floor:forceCatch', onForceCatch);
@@ -133,6 +142,7 @@ export function useShowSocket(role: ClientRole) {
       socket.off('vote:update', onVoteUpdate);
       socket.off('campfire:update', onCampfireUpdate);
       socket.off('ad:update', onAdUpdate);
+      socket.off('mole:update', onMoleUpdate);
       socket.off('audio:sfx', onSfx);
       socket.off('floor:pointers', onFloorPointers);
       socket.off('floor:forceCatch', onForceCatch);

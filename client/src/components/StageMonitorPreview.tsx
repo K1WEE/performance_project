@@ -14,6 +14,9 @@ import { CampfireLayer } from './CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { AdBreakLayer } from './AdBreakLayer';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { WhackMoleLayer } from './WhackMoleLayer';
+import { getSocket } from '../lib/socket';
 import { FloorRiverCanvas } from './FloorRiverCanvas';
 import { WallStageView } from './WallStageView';
 
@@ -190,6 +193,15 @@ const FloorMiniPreview: React.FC<{
         />
       )}
 
+      {cue.mode === 'whackmole' && (
+        <WhackMoleLayer
+          config={normalizeWhackMoleConfig(cue.whackMoleConfig)}
+          runtime={variant === 'program' && state.whackMole?.cueId === cue.id ? state.whackMole : null}
+          onHole={interactive ? (hole) => getSocket().emit('mole:whack', { hole }) : undefined}
+          className="z-[15]"
+        />
+      )}
+
       {cue.floorSettings.fishingActive && (
         <div className="pointer-events-none absolute top-2 right-2 z-20 bg-amber-500/90 text-slate-950 text-[8.5px] font-mono font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow">
           <Fish className="w-3 h-3" aria-hidden="true" />
@@ -208,7 +220,7 @@ const FloorMiniPreview: React.FC<{
       )}
 
       <div className="pointer-events-none absolute bottom-1.5 right-2 z-20 text-[8.5px] font-mono text-slate-200/90 bg-black/60 px-1.5 py-0.5 rounded">
-        {interactive ? 'คลิก/ลากบนปลาเพื่อจับ' : 'FLOOR PREVIEW'}
+        {!interactive ? 'FLOOR PREVIEW' : cue.mode === 'whackmole' ? 'คลิกที่ตุ่นเพื่อทุบ' : 'คลิก/ลากบนปลาเพื่อจับ'}
       </div>
     </div>
   );

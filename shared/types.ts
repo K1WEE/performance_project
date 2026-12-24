@@ -42,7 +42,7 @@ export interface WallMediaConfig {
   builtinPreset?: WallBuiltinPreset;
 }
 
-export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'campfire' | 'adbreak' | 'ending';
+export type CueMode = 'lobby' | 'story' | 'vote' | 'fishing' | 'follow' | 'campfire' | 'adbreak' | 'whackmole' | 'ending';
 
 /** One kind of object the audience can make fall during an ad break */
 export interface AdDropObject {
@@ -129,6 +129,80 @@ export interface AdDrop {
 export interface AdScreenBody {
   points: Point[];
   bones: Array<[Point, Point]>;
+}
+
+/**
+ * Whack-a-mole cue ("ตีตุ่น"): nine holes on the floor projector. A get-ready countdown, then moles
+ * come up for a few seconds each. The performer stomps them (camera) or the Operator clicks them.
+ * Audience phones play the same moles with their own score; it never affects the stage.
+ */
+export interface WhackMoleCueSettings {
+  /** Get-ready countdown, seconds (0 = start right away) */
+  prepSec: number;
+  /** Game length, seconds */
+  playSec: number;
+  /** How long a mole stays up, seconds (a random value in between per mole) */
+  staySecMin: number;
+  staySecMax: number;
+  /** Most moles up at the same time on stage */
+  maxMoles: number;
+  /** Pause before the next mole comes up, seconds */
+  spawnGapSec: number;
+  title: string;
+  /** Floor background image ('' = built-in grass) */
+  backgroundSrc: string;
+  /** Mole image ('' = built-in drawing) */
+  moleSrc: string;
+  /** Image of a whacked mole ('' = the mole image, squashed) */
+  moleHitSrc: string;
+  /** Hole width, % of screen width */
+  holeSizePercent: number;
+  /** Extra stomp margin around a hole, % of screen width */
+  hitPaddingPercent: number;
+  /** Draw a shadow on the floor under every person the camera sees */
+  showShadow: boolean;
+  /** Shadow width, % of screen width */
+  shadowSizePercent: number;
+  /** Show countdown and score on the wall too */
+  showWallPanel: boolean;
+}
+
+export type WhackMolePhase = 'prep' | 'playing' | 'ended';
+export type WhackSource = 'operator' | 'body';
+
+export interface WhackMole {
+  id: string;
+  /** 0..8, left to right, top to bottom */
+  hole: number;
+  /** ms into the game when it came up */
+  upAtMs: number;
+  stayMs: number;
+  /** What happened to it on stage (phones ignore this and keep their own hits) */
+  result: 'up' | 'whacked' | 'missed';
+  resolvedAtMs?: number;
+  by?: WhackSource;
+}
+
+export interface WhackMoleRuntimeState {
+  cueId: string;
+  /** Changes every time the game (re)starts */
+  runId: string;
+  phase: WhackMolePhase;
+  prepSec: number;
+  playSec: number;
+  /** ms since this phase started, measured on the server when this state was sent */
+  phaseElapsedMs: number;
+  moles: WhackMole[];
+  whackedByOperator: number;
+  whackedByBody: number;
+  missed: number;
+  /** Latest Operator swing at an empty hole */
+  lastMiss: { hole: number; atMs: number } | null;
+}
+
+/** Where one person stands on the floor screen (0..1): one point per foot */
+export interface WhackMoleShadow {
+  feet: Point[];
 }
 
 /**
@@ -263,7 +337,8 @@ export type SfxName =
   | 'ding'
   | 'bite'
   | 'pop'
-  | 'thud';
+  | 'thud'
+  | 'bonk';
 
 /** The boxes drawn on the wall HUD that can be hidden or re-skinned per cue */
 export type WallBoxKey = 'telemetry' | 'clock' | 'qrBadge' | 'vote' | 'banner';
@@ -456,6 +531,7 @@ export interface SceneCue {
   followConfig?: FollowCueSettings;
   campfireConfig?: CampfireCueSettings;
   adBreakConfig?: AdBreakCueSettings;
+  whackMoleConfig?: WhackMoleCueSettings;
   /** Per-cue look of the wall boxes, stat bars (hide / frame images) */
   boxStyles?: CueBoxStyles;
   /** Optional movable overlays rendered above the wall background. */
@@ -646,6 +722,8 @@ export interface ShowRuntimeState {
   campfire: CampfireRuntimeState | null;
   /** Progress of the current ad-break cue (null on other cues) */
   adBreak: AdBreakRuntimeState | null;
+  /** Progress of the current whack-a-mole cue (null on other cues) */
+  whackMole: WhackMoleRuntimeState | null;
   clients: ConnectedClientsInfo;
   network: NetworkInfo;
   calibration: CalibrationConfig;

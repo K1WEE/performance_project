@@ -13,7 +13,7 @@ interface AdBreakEditorSectionProps {
   onUploadMedia: (file: File) => Promise<MediaAsset | null>;
 }
 
-const NumberField: React.FC<{
+export const NumberField: React.FC<{
   label: string;
   hint?: string;
   value: number;
@@ -41,7 +41,7 @@ const NumberField: React.FC<{
   </div>
 );
 
-const Toggle: React.FC<{ label: string; checked: boolean; onChange: (v: boolean) => void }> = ({
+export const Toggle: React.FC<{ label: string; checked: boolean; onChange: (v: boolean) => void }> = ({
   label,
   checked,
   onChange,

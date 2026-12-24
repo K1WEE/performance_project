@@ -1292,6 +1292,49 @@
         "closeGoesToNextCue": true,
         "adLabel": "โฆษณา"
       }
+    },
+    {
+      "id": "cue-whackmole",
+      "title": "มินิเกม: ตีตุ่น",
+      "day": 1,
+      "timeLabel": "12:00",
+      "mode": "whackmole",
+      "wallMedia": {
+        "type": "builtin",
+        "src": "",
+        "builtinPreset": "day1"
+      },
+      "overlayText": {
+        "headline": "",
+        "subtitle": "",
+        "alertLevel": "none"
+      },
+      "floorSettings": {
+        "riverContamination": 20,
+        "fishCount": 8,
+        "fishingActive": false,
+        "fishRewardDelta": {
+          "hunger": 15
+        }
+      },
+      "audio": {},
+      "whackMoleConfig": {
+        "prepSec": 30,
+        "playSec": 30,
+        "staySecMin": 3,
+        "staySecMax": 5,
+        "maxMoles": 2,
+        "spawnGapSec": 0.6,
+        "title": "ตีตุ่น!",
+        "backgroundSrc": "",
+        "moleSrc": "",
+        "moleHitSrc": "",
+        "holeSizePercent": 15,
+        "hitPaddingPercent": 0,
+        "showShadow": true,
+        "shadowSizePercent": 11,
+        "showWallPanel": true
+      }
     }
   ],
   "sceneFolders": [

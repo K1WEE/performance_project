@@ -691,3 +691,15 @@ input[type='range'].obs-vslider {
     animation-duration: 0.01s;
   }
 }
+
+/* WHACK-A-MOLE (ตีตุ่น): countdown number */
+.mole-count {
+  animation: mole-count 0.3s ease-out;
+}
+@keyframes mole-count {
+  from { transform: scale(1.35); opacity: 0.3; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mole-count { animation: none; }
+}

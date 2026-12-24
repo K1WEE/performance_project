@@ -23,6 +23,7 @@ import type {
 } from '../shared/types';
 import { ShowEngine } from './showEngine';
 import { sendGhostArcadeOsc } from './ghostOsc';
+import { sanitizeShadows } from '../shared/whackMole';
 import {
   deleteMediaAsset,
   getMediaDir,
@@ -118,6 +119,9 @@ const engine = new ShowEngine({
     },
     onAdUpdate: (adBreak) => {
       io.emit('ad:update', adBreak);
+    },
+    onWhackMoleUpdate: (whackMole) => {
+      io.emit('mole:update', whackMole);
     },
   },
 });
@@ -466,6 +470,26 @@ io.on('connection', (socket) => {
   });
   socket.on('operator:adEndNow', () => engine.adEndNow());
   socket.on('operator:adRestart', () => engine.adRestart());
+
+  // Whack-a-mole: only the stage side scores here. Phones play on their own and send nothing.
+  const fromStage = () => socketRoles.get(socket.id) !== 'voter';
+  socket.on('mole:whack', (payload?: { hole?: number }) => {
+    if (fromStage()) engine.moleWhack(Number(payload?.hole));
+  });
+  socket.on('mole:stomp', (payload?: { runId?: string; moleIds?: string[] }) => {
+    if (!fromStage() || typeof payload?.runId !== 'string' || !Array.isArray(payload.moleIds)) return;
+    engine.moleStomp(payload.runId, payload.moleIds);
+  });
+  // Where people stand on the floor, for the shadows (~30 per second, losing one is fine)
+  socket.on('mole:shadows', (payload?: { people?: unknown }) => {
+    if (fromStage()) io.to(SCREEN_ROOMS).volatile.emit('mole:shadows', { people: sanitizeShadows(payload?.people) });
+  });
+  socket.on('operator:molePop', (payload?: { hole?: number }) => {
+    engine.molePop(Number.isInteger(payload?.hole) ? payload!.hole : -1);
+  });
+  socket.on('operator:moleStartNow', () => engine.moleStartNow());
+  socket.on('operator:moleEndNow', () => engine.moleEndNow());
+  socket.on('operator:moleRestart', () => engine.moleRestart());
 
   // Manual immediate catch trigger from Operator
   socket.on('operator:manualCatch', (payload?: { x?: number; y?: number }) => {

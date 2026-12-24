@@ -18,6 +18,8 @@ import type { VoteOption } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { AdTapPad } from '../components/AdTapPad';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { MolePhonePad } from '../components/MolePhonePad';
 
 const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
@@ -86,6 +88,17 @@ export const VotePage: React.FC = () => {
         socket={socket}
         config={normalizeAdBreakConfig(state.currentCue.adBreakConfig)}
         runtime={state.adBreak?.cueId === state.currentCue.id ? state.adBreak : null}
+      />
+    );
+  }
+
+  // Whack-a-mole: play along on the phone, separate from the stage
+  if (state.currentCue.mode === 'whackmole') {
+    return (
+      <MolePhonePad
+        config={normalizeWhackMoleConfig(state.currentCue.whackMoleConfig)}
+        runtime={state.whackMole?.cueId === state.currentCue.id ? state.whackMole : null}
+        connected={connected}
       />
     );
   }

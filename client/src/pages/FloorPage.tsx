@@ -8,6 +8,8 @@ import { CampfireLayer } from '../components/CampfireLayer';
 import { normalizeCampfireConfig } from '@shared/campfire';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
 import { AdBreakLayer } from '../components/AdBreakLayer';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { WhackMoleLayer } from '../components/WhackMoleLayer';
 
 export const FloorPage: React.FC = () => {
   const { socket, connected, state, floorPointers, lastForceCatch, lastFishClick } = useShowSocket('floor');
@@ -98,6 +100,14 @@ export const FloorPage: React.FC = () => {
               className="z-[15]"
             />
           )}
+
+        {state.currentCue.mode === 'whackmole' && (
+          <WhackMoleLayer
+            config={normalizeWhackMoleConfig(state.currentCue.whackMoleConfig)}
+            runtime={state.whackMole?.cueId === state.currentCue.id ? state.whackMole : null}
+            className="z-[15]"
+          />
+        )}
 
         {/* Daylight Tactical Fishing Active HUD Pill */}
         {state.currentCue.floorSettings.fishingActive && (

@@ -36,6 +36,8 @@ export interface TrackerBody {
   box: CamBox;
   points: Point[];
   bones: Array<[Point, Point]>;
+  /** Where the visible feet touch the ground, one point per foot */
+  feet: Point[];
 }
 
 export interface TrackerFace {
@@ -132,6 +134,10 @@ async function resolveMediaPipeSources(localModel: string, remoteModel: string):
     model: hasLocalModel ? localModel : remoteModel,
   });
   return sources;
+}
+
+function midPoint(a: Point | null, b: Point | null): Point | null {
+  return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a ?? b;
 }
 
 function boxAround(points: Point[]): CamBox {
@@ -660,7 +666,11 @@ export class StageCameraTracker {
         const pb = seen(b);
         if (pa && pb) bones.push([pa, pb]);
       }
-      bodies.push({ box: boxAround(points), points, bones });
+      // Heel + toes are on the ground; the ankle is the fallback. [ankle, heel, toes] per side
+      const feet = [[27, 29, 31], [28, 30, 32]]
+        .map(([ankle, heel, toes]) => midPoint(seen(heel), seen(toes)) ?? seen(ankle))
+        .filter((f): f is Point => f !== null);
+      bodies.push({ box: boxAround(points), points, bones, feet });
     }
 
     const people: PersonDetection[] = [];
@@ -803,7 +813,8 @@ export class StageCameraTracker {
         if (pa && pb) bones.push([pa, pb]);
       }
       const points = visible.map(toCam);
-      bodies.push({ box: boxAround(points), points, bones });
+      const feet = ['left_ankle', 'right_ankle'].map((n) => byName.get(n)).filter((f): f is Point => f !== undefined);
+      bodies.push({ box: boxAround(points), points, bones, feet });
     }
 
     const people: PersonDetection[] = [];

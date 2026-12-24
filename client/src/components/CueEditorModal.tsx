@@ -15,6 +15,8 @@ import { FollowEditorSection } from './FollowEditorSection';
 import { CampfireEditorSection } from './CampfireEditorSection';
 import { AdBreakEditorSection } from './AdBreakEditorSection';
 import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { WhackMoleEditorSection } from './WhackMoleEditorSection';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
 import { BoxStyleEditorSection, ImagePicker } from './BoxStyleEditorSection';
 
 interface CueEditorModalProps {
@@ -44,6 +46,7 @@ const SFX_OPTIONS: Array<{ value: '' | SfxName; label: string }> = [
   { value: 'bite', label: 'Bite (กัดกิน)' },
   { value: 'pop', label: 'Pop (รับของได้)' },
   { value: 'thud', label: 'Thud (ของตกพื้น)' },
+  { value: 'bonk', label: 'Bonk (ทุบตุ่น)' },
 ];
 
 export const CueEditorModal: React.FC<CueEditorModalProps> = ({
@@ -64,6 +67,9 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
     }
     if (initial.mode === 'adbreak') {
       initial.adBreakConfig = normalizeAdBreakConfig(initial.adBreakConfig);
+    }
+    if (initial.mode === 'whackmole') {
+      initial.whackMoleConfig = normalizeWhackMoleConfig(initial.whackMoleConfig);
     }
     return initial;
   });
@@ -252,6 +258,8 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                       nextMode === 'campfire' ? normalizeCampfireConfig(draft.campfireConfig) : draft.campfireConfig,
                     adBreakConfig:
                       nextMode === 'adbreak' ? normalizeAdBreakConfig(draft.adBreakConfig) : draft.adBreakConfig,
+                    whackMoleConfig:
+                      nextMode === 'whackmole' ? normalizeWhackMoleConfig(draft.whackMoleConfig) : draft.whackMoleConfig,
                   });
                   if (nextMode === 'vote') ensureVoteConfig();
                 }}
@@ -264,6 +272,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                 <option value="follow">Follow (กล้องจับตัวคน + ภาพตามตัว)</option>
                 <option value="campfire">Campfire (ก่อไฟปิ้งปลา — กวาดแขนเก็บฟืน ปิ้งปลา แล้วกิน)</option>
                 <option value="adbreak">Ad Break (โฆษณาคั่น — คนดูกดให้ของหล่น นักแสดงรับ)</option>
+                <option value="whackmole">Whack-a-Mole (ตีตุ่น — เหยียบตุ่นบนพื้น คนดูเล่นบนมือถือ)</option>
                 <option value="ending">Ending (บทสรุปจบโชว์)</option>
               </select>
             </div>
@@ -321,6 +330,15 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
             <AdBreakEditorSection
               config={draft.adBreakConfig}
               onChange={(adBreakConfig) => setDraft((prev) => ({ ...prev, adBreakConfig }))}
+              imageAssets={imageAssets}
+              onUploadMedia={onUploadMedia}
+            />
+          )}
+
+          {draft.mode === 'whackmole' && draft.whackMoleConfig && (
+            <WhackMoleEditorSection
+              config={draft.whackMoleConfig}
+              onChange={(whackMoleConfig) => setDraft((prev) => ({ ...prev, whackMoleConfig }))}
               imageAssets={imageAssets}
               onUploadMedia={onUploadMedia}
             />

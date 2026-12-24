@@ -131,6 +131,12 @@ class StageAudioEngine {
         this.playNoiseBurst(ctx, masterGain, now, 0.08, 400, 200);
         break;
       }
+      case 'bonk': {
+        this.playTone(ctx, masterGain, 'square', 210, 90, now, 0.12, 0.4);
+        this.playTone(ctx, masterGain, 'triangle', 880, 420, now + 0.03, 0.2, 0.4);
+        this.playNoiseBurst(ctx, masterGain, now, 0.06, 1400, 500);
+        break;
+      }
       case 'bite': {
         this.playNoiseBurst(ctx, masterGain, now, 0.07, 900, 600);
         this.playNoiseBurst(ctx, masterGain, now + 0.1, 0.09, 1100, 500);

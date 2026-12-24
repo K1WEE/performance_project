@@ -17,6 +17,7 @@ import type {
   TransitionConfig,
   TransitionType,
   VoteRuntimeState,
+  WhackMoleRuntimeState,
 } from '../shared/types';
 import { DEFAULT_CALIBRATION, DEFAULT_SHOW_SCRIPT } from '../shared/defaultShow';
 import {
@@ -28,6 +29,8 @@ import {
 } from '../shared/campfire';
 import { normalizeAdBreakConfig } from '../shared/adBreak';
 import { AdBreakSession } from './adBreak';
+import { normalizeWhackMoleConfig } from '../shared/whackMole';
+import { WhackMoleSession } from './whackMole';
 
 export interface ShowEngineCallbacks {
   onStateChange?: (state: ShowRuntimeState) => void;
@@ -43,6 +46,8 @@ export interface ShowEngineCallbacks {
   onAdCaught?: (runId: string, dropId: string) => void;
   /** Ad break: counters (taps / caught / missed), throttled; phase changes go through onStateChange */
   onAdUpdate?: (adBreak: AdBreakRuntimeState | null) => void;
+  /** Whack-a-mole: moles / score; phase changes go through onStateChange */
+  onWhackMoleUpdate?: (whackMole: WhackMoleRuntimeState) => void;
 }
 
 /** How often the grill countdown is checked */
@@ -77,6 +82,7 @@ export class ShowEngine {
   private campfireFishTimer: ReturnType<typeof setTimeout> | null = null;
   private campfireGrillTimer: ReturnType<typeof setInterval> | null = null;
   private adSession: AdBreakSession | null = null;
+  private moleSession: WhackMoleSession | null = null;
   private clients: ConnectedClientsInfo = {
     operators: 0,
     walls: 0,
@@ -103,8 +109,9 @@ export class ShowEngine {
     };
     this.callbacks = options?.callbacks ?? {};
     this.stats = { ...this.script.initialStats };
-    // The server can start up on an ad cue (e.g. restarted mid-show)
+    // The server can start up on an ad / mini-game cue (e.g. restarted mid-show)
     this.initAdBreakForCue(this.script.cues[this.currentCueIndex]);
+    this.initWhackMoleForCue(this.script.cues[this.currentCueIndex]);
   }
 
   public getState(): ShowRuntimeState {
@@ -127,6 +134,7 @@ export class ShowEngine {
       followVisibility: { ...this.followVisibility },
       campfire: this.campfire ? { ...this.campfire } : null,
       adBreak: this.adSession ? this.adSession.getRuntime() : null,
+      whackMole: this.moleSession ? this.moleSession.getRuntime() : null,
       clients: { ...this.clients },
       network: { ...this.network },
       calibration: structuredClone(this.calibration),
@@ -178,6 +186,7 @@ export class ShowEngine {
     }
     this.syncCampfireWithLiveCue();
     this.syncAdBreakWithLiveCue();
+    this.syncWhackMoleWithLiveCue();
     this.emitState();
   }
 
@@ -224,6 +233,7 @@ export class ShowEngine {
     this.followVisibility = {};
     this.initCampfireForCue(this.script.cues[0]);
     this.initAdBreakForCue(this.script.cues[0]);
+    this.initWhackMoleForCue(this.script.cues[0]);
     this.emitState();
   }
 
@@ -240,6 +250,7 @@ export class ShowEngine {
     const cue = this.script.cues[clamped];
     this.initCampfireForCue(cue);
     this.initAdBreakForCue(cue);
+    this.initWhackMoleForCue(cue);
 
     const validTypes: TransitionType[] = ['cut', 'fade', 'fade_to_black'];
     const effectiveType =
@@ -570,11 +581,45 @@ export class ShowEngine {
     return true;
   }
 
+  /** Operator clicked a hole on the pad / floor monitor */
+  public moleWhack(hole: number): boolean {
+    return this.moleSession?.whackHole(hole) ?? false;
+  }
+
+  /** Moles the camera saw a foot on */
+  public moleStomp(runId: string, moleIds: string[]): number {
+    const session = this.moleSession;
+    if (!session || session.runId !== runId) return 0;
+    return moleIds.slice(0, 9).filter((id) => session.stompMole(id)).length;
+  }
+
+  /** Operator: bring up a mole now (-1 = random hole) */
+  public molePop(hole = -1): boolean {
+    return this.moleSession?.popMole(hole) ?? false;
+  }
+
+  /** Operator: skip the get-ready countdown */
+  public moleStartNow(): void {
+    this.moleSession?.startPlayNow();
+  }
+
+  public moleEndNow(): void {
+    this.moleSession?.endNow();
+  }
+
+  /** Operator: run the live game again from the get-ready countdown */
+  public moleRestart(): void {
+    this.initWhackMoleForCue(this.script.cues[this.currentCueIndex]);
+    this.emitState();
+  }
+
   public destroy(): void {
     this.clearVoteTimer();
     this.clearCampfireTimers();
     this.adSession?.dispose();
     this.adSession = null;
+    this.moleSession?.dispose();
+    this.moleSession = null;
   }
 
   private initCampfireForCue(cue: SceneCue | undefined): void {
@@ -640,6 +685,27 @@ export class ShowEngine {
       return;
     }
     this.adSession.updateConfig(normalizeAdBreakConfig(cue.adBreakConfig));
+  }
+
+  private initWhackMoleForCue(cue: SceneCue | undefined): void {
+    this.moleSession?.dispose();
+    this.moleSession = null;
+    if (!cue || cue.mode !== 'whackmole') return;
+    this.moleSession = new WhackMoleSession(cue.id, normalizeWhackMoleConfig(cue.whackMoleConfig), {
+      onUpdate: (runtime) => this.callbacks.onWhackMoleUpdate?.(runtime),
+      onPhaseChange: () => this.emitState(),
+      onSfx: (sfx) => this.callbacks.onSfxTrigger?.(sfx),
+    });
+  }
+
+  /** After a script save: start/stop the game if the live cue's mode changed, apply edits otherwise */
+  private syncWhackMoleWithLiveCue(): void {
+    const cue = this.script.cues[this.currentCueIndex];
+    if (cue?.mode === 'whackmole' && this.moleSession?.cueId === cue.id) {
+      this.moleSession.updateConfig(normalizeWhackMoleConfig(cue.whackMoleConfig));
+    } else if (cue?.mode === 'whackmole' || this.moleSession) {
+      this.initWhackMoleForCue(cue);
+    }
   }
 
   private currentCampfireConfig() {
