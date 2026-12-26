@@ -103,6 +103,45 @@ class StageAudioEngine {
         this.playTone(ctx, masterGain, 'triangle', 293.66, 261.63, now + 0.2, 1.3, 0.25);
         break;
       }
+      case 'whoosh': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.32, 380, 2600);
+        break;
+      }
+      case 'ignite': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.75, 260, 1500);
+        this.playTone(ctx, masterGain, 'sine', 95, 55, now, 0.6, 0.5);
+        break;
+      }
+      case 'sizzle': {
+        this.playNoiseBurst(ctx, masterGain, now, 1.3, 3200, 5200);
+        break;
+      }
+      case 'ding': {
+        this.playTone(ctx, masterGain, 'triangle', 1046.5, 1046.5, now, 0.7, 0.45);
+        this.playTone(ctx, masterGain, 'sine', 1318.5, 1318.5, now + 0.1, 0.8, 0.3);
+        break;
+      }
+      case 'pop': {
+        this.playTone(ctx, masterGain, 'sine', 520, 1240, now, 0.16, 0.4);
+        this.playTone(ctx, masterGain, 'triangle', 1568, 1568, now + 0.06, 0.18, 0.18);
+        break;
+      }
+      case 'thud': {
+        this.playTone(ctx, masterGain, 'sine', 140, 48, now, 0.28, 0.55);
+        this.playNoiseBurst(ctx, masterGain, now, 0.08, 400, 200);
+        break;
+      }
+      case 'bonk': {
+        this.playTone(ctx, masterGain, 'square', 210, 90, now, 0.12, 0.4);
+        this.playTone(ctx, masterGain, 'triangle', 880, 420, now + 0.03, 0.2, 0.4);
+        this.playNoiseBurst(ctx, masterGain, now, 0.06, 1400, 500);
+        break;
+      }
+      case 'bite': {
+        this.playNoiseBurst(ctx, masterGain, now, 0.07, 900, 600);
+        this.playNoiseBurst(ctx, masterGain, now + 0.1, 0.09, 1100, 500);
+        break;
+      }
     }
   }
 

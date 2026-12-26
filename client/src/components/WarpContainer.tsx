@@ -1,22 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { WarpConfig } from '@shared/types';
+import type { ActiveTransitionEvent, WarpConfig } from '@shared/types';
 import { computeCssMatrix3d } from '@shared/homography';
 
 interface WarpContainerProps {
   warp: WarpConfig;
   label: string;
   blackout?: boolean;
+  transition?: ActiveTransitionEvent | null;
   children: React.ReactNode;
+  /** Drawn above the stage and left alone by cue transitions, which restart `children` */
+  overlay?: React.ReactNode;
 }
 
 export const WarpContainer: React.FC<WarpContainerProps> = ({
   warp,
   label,
   blackout = false,
+  transition = null,
   children,
+  overlay,
 }) => {
   const outerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+  const [activeFx, setActiveFx] = useState<ActiveTransitionEvent | null>(null);
+  const lastSeqRef = useRef<number>(transition?.seq ?? 0);
 
   useEffect(() => {
     const updateSize = () => {
@@ -31,6 +38,20 @@ export const WarpContainer: React.FC<WarpContainerProps> = ({
     window.addEventListener('resize', updateSize);
     return () => window.removeEventListener('resize', updateSize);
   }, []);
+
+  useEffect(() => {
+    if (!transition || transition.seq === lastSeqRef.current) return;
+    lastSeqRef.current = transition.seq;
+    if (transition.type === 'cut' || transition.durationMs <= 0) {
+      setActiveFx(null);
+      return;
+    }
+    setActiveFx(transition);
+    const timer = window.setTimeout(() => {
+      setActiveFx((curr) => (curr?.seq === transition.seq ? null : curr));
+    }, transition.durationMs + 40);
+    return () => window.clearTimeout(timer);
+  }, [transition?.seq]);
 
   const transform = computeCssMatrix3d(size.width, size.height, warp.corners);
 
@@ -48,7 +69,31 @@ export const WarpContainer: React.FC<WarpContainerProps> = ({
         }}
         className="relative overflow-hidden"
       >
-        {children}
+        <div
+          key={activeFx?.type === 'fade' ? `fade-${activeFx.seq}` : 'stage-body'}
+          className="w-full h-full"
+          style={
+            activeFx?.type === 'fade'
+              ? { animation: `stageFadeIn ${activeFx.durationMs}ms ease-out forwards` }
+              : undefined
+          }
+        >
+          {children}
+        </div>
+
+        {overlay}
+
+        {/* Synchronized Fade-to-Black Transition Veil */}
+        {activeFx?.type === 'fade_to_black' && (
+          <div
+            key={`ftb-${activeFx.seq}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[90] bg-black"
+            style={{
+              animation: `stageFadeToBlack ${activeFx.durationMs}ms ease-in-out forwards`,
+            }}
+          />
+        )}
 
         {/* Calibration Alignment Grid Overlay */}
         {warp.showGrid && (

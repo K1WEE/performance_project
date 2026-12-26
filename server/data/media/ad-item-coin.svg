@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<defs><radialGradient id="o" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff3a0"/><stop offset="0.5" stop-color="#ffc400"/><stop offset="1" stop-color="#c47f00"/></radialGradient></defs>
+<circle cx="100" cy="100" r="88" fill="#b36b00"/>
+<circle cx="100" cy="96" r="88" fill="url(#o)" stroke="#8a5200" stroke-width="4"/>
+<circle cx="100" cy="96" r="68" fill="none" stroke="#d99400" stroke-width="6"/>
+<text x="100" y="128" font-size="92" fill="#a86400" font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">฿</text>
+<path d="M44 58 q20 -30 56 -34" stroke="#fff" stroke-width="8" opacity="0.6" fill="none" stroke-linecap="round"/>
+<polygon points="160,30 166,44 180,46 168,54 172,68 160,60 148,68 152,54 140,46 154,44" fill="#fff"/>
+</svg>

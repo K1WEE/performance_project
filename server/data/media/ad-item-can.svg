@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<defs><linearGradient id="m" x1="0" x2="1"><stop offset="0" stop-color="#9aa3ad"/><stop offset="0.35" stop-color="#f1f4f7"/><stop offset="1" stop-color="#6b7480"/></linearGradient>
+<linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#b3001b"/><stop offset="0.4" stop-color="#ff2b3d"/><stop offset="1" stop-color="#8a0014"/></linearGradient></defs>
+<ellipse cx="100" cy="158" rx="72" ry="20" fill="url(#m)"/>
+<rect x="28" y="52" width="144" height="106" fill="url(#l)"/>
+<rect x="28" y="52" width="144" height="12" fill="url(#m)"/><rect x="28" y="146" width="144" height="12" fill="url(#m)"/>
+<ellipse cx="100" cy="52" rx="72" ry="20" fill="#d9dee4" stroke="#8b939d" stroke-width="3"/>
+<ellipse cx="100" cy="52" rx="58" ry="14" fill="none" stroke="#a7afb8" stroke-width="3"/>
+<path d="M88 46 q12 -12 26 -2 l-6 8 q-8 -6 -14 0z" fill="#8b939d"/>
+<g transform="translate(100 104)"><ellipse rx="44" ry="20" fill="#ffd23f" stroke="#fff" stroke-width="3"/>
+<path d="M40 0 l22 -16 v32z" fill="#ffd23f" stroke="#fff" stroke-width="3"/><circle cx="-26" cy="-4" r="4" fill="#222"/>
+<path d="M-10 -10 q8 10 0 20 M4 -12 q8 12 0 24" stroke="#e09a00" stroke-width="3" fill="none"/></g>
+<text x="100" y="142" font-size="20" fill="#fff" font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">ปลากระป๋อง</text>
+</svg>

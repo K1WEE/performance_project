@@ -125,8 +125,11 @@
 }
 
 /* Custom frame image boxes (set per cue in the Cue Editor) */
-.hud-framed {
+/* Zero specificity, so a box placed with `absolute` (the vote panel) stays where it was put */
+:where(.hud-framed) {
   position: relative;
+}
+.hud-framed {
   background-color: transparent;
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -256,6 +259,352 @@
   animation: qrScanLine 2.8s ease-in-out infinite;
 }
 
+@keyframes stageFadeIn {
+  0% {
+    opacity: 0.08;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes stageFadeToBlack {
+  0% {
+    opacity: 1;
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Scene Builder — built-in campfire overlay (no external art asset required) */
+.scene-fire {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 34px;
+  min-height: 34px;
+  filter: drop-shadow(0 0 12px rgba(251, 146, 60, 0.78));
+}
+.scene-fire-log {
+  position: absolute;
+  left: 50%;
+  bottom: 15%;
+  width: 58%;
+  height: 12%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b3a14, #3f1709);
+  border: 1px solid rgba(255, 211, 145, 0.24);
+  transform-origin: center;
+}
+.scene-fire-log-a { transform: translateX(-50%) rotate(25deg); }
+.scene-fire-log-b { transform: translateX(-50%) rotate(-25deg); }
+.scene-fire-flame {
+  position: absolute;
+  left: 50%;
+  bottom: 21%;
+  border-radius: 55% 45% 55% 45%;
+  transform: translateX(-50%) rotate(45deg);
+  transform-origin: 50% 100%;
+  animation: sceneFireFlicker 820ms ease-in-out infinite alternate;
+}
+.scene-fire-flame-outer {
+  width: 51%;
+  height: 67%;
+  background: radial-gradient(ellipse at 45% 75%, #ffd36a 0 14%, #ff8a18 35%, #e33912 73%, rgba(227, 57, 18, 0.08) 100%);
+}
+.scene-fire-flame-mid {
+  width: 34%;
+  height: 49%;
+  bottom: 23%;
+  background: radial-gradient(ellipse at 45% 72%, #fffbd1 0 12%, #ffd13d 43%, #ff6b12 85%);
+  animation-delay: -310ms;
+}
+.scene-fire-flame-core {
+  width: 17%;
+  height: 31%;
+  bottom: 24%;
+  background: #fff7bd;
+  box-shadow: 0 0 14px #ffe37a;
+  animation-delay: -570ms;
+}
+.scene-fire-spark {
+  position: absolute;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: #ffe08a;
+  box-shadow: 0 0 8px #ff9c27;
+  animation: sceneFireSpark 1.55s ease-out infinite;
+}
+.scene-fire-spark-a { left: 37%; bottom: 55%; }
+.scene-fire-spark-b { left: 61%; bottom: 47%; animation-delay: -740ms; }
+@keyframes sceneFireFlicker {
+  from { transform: translateX(-50%) rotate(40deg) scale(0.92, 1.04); }
+  to { transform: translateX(-50%) rotate(49deg) scale(1.08, 0.93); }
+}
+@keyframes sceneFireSpark {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-110%) translateX(15px) scale(0.2); }
+}
+
+/* ============================================================================
+   OBS STUDIO (YAMI DARK) THEME — scoped to .obs-theme (Operator, Modal, Home)
+   ============================================================================ */
+.obs-theme {
+  --obs-bg-base: #1b1d24;
+  --obs-bg-panel: #242731;
+  --obs-bg-surface: #2d313d;
+  --obs-bg-hover: #363b49;
+  --obs-bg-input: #17191f;
+  --obs-border: #12141a;
+  --obs-border-subtle: #383d4c;
+  --obs-accent: #3c6df0;
+  --obs-accent-hover: #4e7cf5;
+  --obs-accent-active: #284cb8;
+  --obs-text: #e6e9f0;
+  --obs-text-muted: #98a0b3;
+  color: var(--obs-text);
+  background-color: var(--obs-bg-base);
+}
+
+.obs-theme ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.obs-theme ::-webkit-scrollbar-track {
+  background: #17191f;
+}
+.obs-theme ::-webkit-scrollbar-thumb {
+  background: #3d4354;
+  border-radius: 3px;
+}
+.obs-theme ::-webkit-scrollbar-thumb:hover {
+  background: #525970;
+}
+
+.obs-theme button:focus-visible,
+.obs-theme a:focus-visible,
+.obs-theme input:focus-visible,
+.obs-theme select:focus-visible,
+.obs-theme textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px #1b1d24, 0 0 0 3px #4e7cf5;
+}
+
+.obs-dock {
+  background-color: var(--obs-bg-panel);
+  border: 1px solid var(--obs-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.obs-dock-header {
+  background: linear-gradient(180deg, #2d313e 0%, #262934 100%);
+  border-bottom: 1px solid var(--obs-border);
+}
+
+.obs-btn {
+  background: #333846;
+  border: 1px solid #444a5c;
+  color: #e6e9f0;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.obs-btn:hover:not(:disabled) {
+  background: #3f4556;
+  border-color: #545b70;
+}
+.obs-btn:active:not(:disabled) {
+  background: #2a2e3a;
+}
+
+.obs-btn-primary {
+  background: #2f5cd4;
+  border: 1px solid #4e7cf5;
+  color: #ffffff;
+}
+.obs-btn-primary:hover:not(:disabled) {
+  background: #3c6df0;
+}
+
+.obs-input {
+  background: #17191f;
+  border: 1px solid #3a3f4f;
+  color: #e6e9f0;
+}
+.obs-input:focus {
+  border-color: #4e7cf5;
+}
+
+/* OBS-style vertical slider for Audio Mixer */
+input[type='range'].obs-vslider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  appearance: slider-vertical;
+  -webkit-appearance: slider-vertical;
+  width: 20px;
+  height: 100%;
+  cursor: pointer;
+  accent-color: #4e7cf5;
+}
+
+/* ---------------------------------------------------------------------------
+   CAMPFIRE CUE (ก่อไฟปิ้งปลา)
+   --------------------------------------------------------------------------- */
+@keyframes cfBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6%) rotate(2deg);
+  }
+}
+@keyframes cfIgnite {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes cfFlickerA {
+  0% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  100% {
+    transform: scale(0.94, 1.08) skewX(3deg);
+  }
+}
+@keyframes cfFlickerB {
+  0% {
+    transform: scale(1.03, 0.96) skewX(-3deg);
+  }
+  100% {
+    transform: scale(0.95, 1.1) skewX(2deg);
+  }
+}
+@keyframes cfGlow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+@keyframes cfEmber {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--cf-drift, 0), -320%) scale(0.4);
+  }
+}
+@keyframes cfPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes cfSmoke {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--cf-drift, 0px)), -260%) scale(1.6);
+  }
+}
+@keyframes cfCrumb {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--cf-dx)), calc(-50% + var(--cf-dy))) scale(0.5);
+  }
+}
+@keyframes cfHintIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.cf-bob {
+  animation: cfBob 2.4s ease-in-out infinite;
+}
+.cf-ignite {
+  transform-origin: 50% 90%;
+  animation: cfIgnite 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cf-flicker-a {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cfFlickerA 0.55s ease-in-out infinite alternate;
+}
+.cf-flicker-b {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cfFlickerB 0.42s ease-in-out infinite alternate;
+}
+.cf-flicker-img {
+  transform-origin: 50% 100%;
+  animation: cfFlickerA 0.7s ease-in-out infinite alternate;
+}
+.cf-glow {
+  animation: cfGlow 1.4s ease-in-out infinite;
+}
+.cf-ember {
+  animation: cfEmber 1.8s ease-out infinite;
+}
+.cf-pop {
+  animation: cfPop 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cf-smoke {
+  animation: cfSmoke 2.6s ease-out infinite;
+}
+.cf-crumb {
+  animation: cfCrumb 0.7s ease-out forwards;
+}
+.cf-hint {
+  animation: cfHintIn 0.4s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-danger-pulse,
@@ -267,4 +616,90 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------------------------------------------------------------
+   AD BREAK (โฆษณาคั่น): falling objects, catch pop, miss squash
+   --------------------------------------------------------------- */
+.ad-drop-spin {
+  filter: drop-shadow(0 0.6cqw 0.8cqw rgba(0, 0, 0, 0.35));
+}
+.ad-drop-caught .ad-drop-spin {
+  animation: ad-caught 0.45s ease-out forwards;
+}
+.ad-drop-landed .ad-drop-spin {
+  transform-origin: 50% 100%;
+  animation: ad-landed 0.9s ease-out forwards;
+}
+.ad-plus,
+.ad-miss {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -60%);
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 2.6cqw;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-text-stroke: 0.15cqw #fff;
+  paint-order: stroke fill;
+}
+.ad-plus {
+  color: #16a34a;
+  animation: ad-float 0.65s ease-out forwards;
+}
+.ad-miss {
+  color: #e11d48;
+  font-size: 2cqw;
+  animation: ad-float 0.9s ease-out forwards;
+}
+.ad-close {
+  animation: ad-close-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes ad-caught {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+@keyframes ad-landed {
+  0% { transform: scale(1.15, 0.7); opacity: 1; }
+  25% { transform: scale(0.95, 1.05); }
+  45% { transform: scale(1, 1); opacity: 1; }
+  100% { transform: scale(1, 1); opacity: 0; }
+}
+@keyframes ad-float {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -70%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+@keyframes ad-close-in {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes ad-tap-ring {
+  from { transform: translate(-50%, -50%) scale(0.3); opacity: 0.9; }
+  to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-drop-caught .ad-drop-spin,
+  .ad-drop-landed .ad-drop-spin,
+  .ad-plus,
+  .ad-miss,
+  .ad-close {
+    animation-duration: 0.01s;
+  }
+}
+
+/* WHACK-A-MOLE (ตีตุ่น): countdown number */
+.mole-count {
+  animation: mole-count 0.3s ease-out;
+}
+@keyframes mole-count {
+  from { transform: scale(1.35); opacity: 0.3; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mole-count { animation: none; }
 }

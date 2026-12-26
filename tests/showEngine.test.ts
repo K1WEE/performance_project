@@ -182,4 +182,54 @@ describe('ShowEngine', () => {
     expect(engine.getState().followVisibility).toEqual({});
     engine.destroy();
   });
+
+  it('lets the Operator add votes by hand on top of audience votes', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    engine.goToCueById('cue-day1-vote');
+
+    // Votes added while idle carry into the round when START is pressed
+    expect(engine.addManualVote('opt-spear').accepted).toBe(true);
+    expect(engine.getState().vote?.counts['opt-spear']).toBe(1);
+    engine.startVote();
+    expect(engine.getState().vote?.counts['opt-spear']).toBe(1);
+
+    engine.castVote('phone-1', 'opt-water');
+    engine.addManualVote('opt-spear');
+    let vote = engine.getState().vote;
+    expect(vote?.totalVotes).toBe(3);
+    expect(vote?.counts).toEqual({ 'opt-water': 1, 'opt-spear': 2 });
+    expect(vote?.percentages['opt-spear']).toBe(67);
+
+    // Removing never touches audience votes
+    expect(engine.addManualVote('opt-water', -1)).toEqual({ accepted: false, reason: 'nothing_to_remove' });
+    expect(engine.addManualVote('nope').accepted).toBe(false);
+
+    expect(engine.lockVote()?.winnerOptionId).toBe('opt-spear');
+    expect(engine.addManualVote('opt-water').accepted).toBe(false);
+
+    // A fresh round starts from zero
+    engine.startVote();
+    vote = engine.getState().vote;
+    expect(vote?.totalVotes).toBe(0);
+    engine.destroy();
+  });
+
+  it('tracks transition config and emits synchronized transition events on cue switch', () => {
+    const engine = new ShowEngine({ script: DEFAULT_SHOW_SCRIPT });
+    expect(engine.getState().transition).toEqual({ type: 'fade', durationMs: 300 });
+
+    engine.setTransitionConfig({ type: 'fade_to_black', durationMs: 450 });
+    expect(engine.getState().transition).toEqual({ type: 'fade_to_black', durationMs: 450 });
+
+    engine.nextCue();
+    expect(engine.getState().lastTransition?.type).toBe('fade_to_black');
+    expect(engine.getState().lastTransition?.durationMs).toBe(450);
+
+    // Override transition for a single cue switch without changing default
+    engine.nextCue({ type: 'cut', durationMs: 0 });
+    expect(engine.getState().lastTransition?.type).toBe('cut');
+    expect(engine.getState().lastTransition?.durationMs).toBe(0);
+    expect(engine.getState().transition.type).toBe('fade_to_black');
+    engine.destroy();
+  });
 });

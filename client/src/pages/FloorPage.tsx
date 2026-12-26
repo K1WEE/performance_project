@@ -4,9 +4,15 @@ import { useShowSocket } from '../lib/socket';
 import { WarpContainer } from '../components/WarpContainer';
 import { FloorRiverCanvas } from '../components/FloorRiverCanvas';
 import { FollowObjectsLayer } from '../components/FollowObjectsLayer';
+import { CampfireLayer } from '../components/CampfireLayer';
+import { normalizeCampfireConfig } from '@shared/campfire';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdBreakLayer } from '../components/AdBreakLayer';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { WhackMoleLayer } from '../components/WhackMoleLayer';
 
 export const FloorPage: React.FC = () => {
-  const { socket, connected, state, floorPointers, lastForceCatch } = useShowSocket('floor');
+  const { socket, connected, state, floorPointers, lastForceCatch, lastFishClick } = useShowSocket('floor');
   const [showControls, setShowControls] = useState(true);
   const hideTimerRef = useRef<number | null>(null);
 
@@ -52,14 +58,19 @@ export const FloorPage: React.FC = () => {
         warp={state.calibration.floorWarp}
         label="FLOOR PROJECTOR"
         blackout={state.blackout}
+        transition={state.lastTransition}
       >
         <FloorRiverCanvas
           floorSettings={state.currentCue.floorSettings}
           layout={state.calibration.floorRiverLayout}
           pointers={activePointers}
           forceCatchEvent={lastForceCatch}
+          fishClickEvent={lastFishClick}
           onFishCaught={(payload) => {
             socket.emit('floor:fishCaught', payload);
+          }}
+          onFishState={(fish) => {
+            socket.volatile.emit('floor:fishState', { fish });
           }}
         />
 
@@ -69,6 +80,32 @@ export const FloorPage: React.FC = () => {
             config={state.currentCue.followConfig}
             visibility={state.followVisibility}
             className="z-10"
+          />
+        )}
+
+        {state.currentCue.mode === 'campfire' &&
+          normalizeCampfireConfig(state.currentCue.campfireConfig).display === 'floor' && (
+            <CampfireLayer
+              config={normalizeCampfireConfig(state.currentCue.campfireConfig)}
+              runtime={state.campfire?.cueId === state.currentCue.id ? state.campfire : null}
+              className="z-10"
+            />
+          )}
+
+        {state.currentCue.mode === 'adbreak' &&
+          normalizeAdBreakConfig(state.currentCue.adBreakConfig).display === 'floor' && (
+            <AdBreakLayer
+              config={normalizeAdBreakConfig(state.currentCue.adBreakConfig)}
+              runtime={state.adBreak?.cueId === state.currentCue.id ? state.adBreak : null}
+              className="z-[15]"
+            />
+          )}
+
+        {state.currentCue.mode === 'whackmole' && (
+          <WhackMoleLayer
+            config={normalizeWhackMoleConfig(state.currentCue.whackMoleConfig)}
+            runtime={state.whackMole?.cueId === state.currentCue.id ? state.whackMole : null}
+            className="z-[15]"
           />
         )}
 

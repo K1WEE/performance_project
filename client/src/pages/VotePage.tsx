@@ -7,7 +7,6 @@ import {
   Droplets,
   Heart,
   Radio,
-  ShieldPlus,
   Square as SquareIcon,
   Triangle,
   Trophy,
@@ -17,6 +16,10 @@ import {
 } from 'lucide-react';
 import type { VoteOption } from '@shared/types';
 import { useShowSocket } from '../lib/socket';
+import { normalizeAdBreakConfig } from '@shared/adBreak';
+import { AdTapPad } from '../components/AdTapPad';
+import { normalizeWhackMoleConfig } from '@shared/whackMole';
+import { MolePhonePad } from '../components/MolePhonePad';
 
 const CHOICE_SHAPES = [Triangle, Diamond, Circle, SquareIcon];
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
@@ -78,6 +81,28 @@ export const VotePage: React.FC = () => {
     );
   }
 
+  // Ad break: the whole phone turns into a black tap pad (the room is dark)
+  if (state.currentCue.mode === 'adbreak') {
+    return (
+      <AdTapPad
+        socket={socket}
+        config={normalizeAdBreakConfig(state.currentCue.adBreakConfig)}
+        runtime={state.adBreak?.cueId === state.currentCue.id ? state.adBreak : null}
+      />
+    );
+  }
+
+  // Whack-a-mole: play along on the phone, separate from the stage
+  if (state.currentCue.mode === 'whackmole') {
+    return (
+      <MolePhonePad
+        config={normalizeWhackMoleConfig(state.currentCue.whackMoleConfig)}
+        runtime={state.whackMole?.cueId === state.currentCue.id ? state.whackMole : null}
+        connected={connected}
+      />
+    );
+  }
+
   const { stats, currentCue } = state;
   const voteCueOptions = vote
     ? state.script.cues.find((c) => c.id === vote.cueId)?.voteConfig?.options ??
@@ -114,7 +139,7 @@ export const VotePage: React.FC = () => {
       </header>
 
       {/* Live Survivor Telemetry Strip */}
-      <div className="grid grid-cols-4 gap-2 px-4 py-2.5 bg-white/70 border-b border-slate-200 text-xs">
+      <div className="grid grid-cols-3 gap-2 px-4 py-2.5 bg-white/70 border-b border-slate-200 text-xs">
         <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
           <Heart className="w-4 h-4 text-rose-600 mb-0.5" aria-hidden="true" />
           <span className="font-mono font-bold tabular-nums text-slate-900">{stats.hp}%</span>
@@ -126,10 +151,6 @@ export const VotePage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
           <Utensils className="w-4 h-4 text-amber-600 mb-0.5" aria-hidden="true" />
           <span className="font-mono font-bold tabular-nums text-slate-900">{stats.hunger}%</span>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl py-2 px-1.5 flex flex-col items-center shadow-sm">
-          <ShieldPlus className="w-4 h-4 text-emerald-600 mb-0.5" aria-hidden="true" />
-          <span className="font-mono font-bold tabular-nums text-slate-900">{stats.health}%</span>
         </div>
       </div>
 

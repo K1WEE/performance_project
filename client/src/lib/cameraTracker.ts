@@ -12,6 +12,7 @@ import {
   projectPoint,
 } from '@shared/homography';
 import type { PersonDetection } from '@shared/personTracker';
+import type { ArmPose } from '@shared/campfire';
 
 export interface TrackerDebugPoint {
   id: string;
@@ -35,6 +36,8 @@ export interface TrackerBody {
   box: CamBox;
   points: Point[];
   bones: Array<[Point, Point]>;
+  /** Where the visible feet touch the ground, one point per foot */
+  feet: Point[];
 }
 
 export interface TrackerFace {
@@ -54,6 +57,8 @@ export interface TrackerFrameResult {
   people: PersonDetection[];
   /** Faces found (only when face detection is on) */
   faces: TrackerFace[];
+  /** Wrists / shoulders / hips of every person (pose modes only, camera coords) — for arm gestures */
+  arms: ArmPose[];
   statusMessage?: string;
 }
 
@@ -63,6 +68,7 @@ const emptyResult = (statusMessage?: string): TrackerFrameResult => ({
   bodies: [],
   people: [],
   faces: [],
+  arms: [],
   ...(statusMessage ? { statusMessage } : {}),
 });
 
@@ -128,6 +134,10 @@ async function resolveMediaPipeSources(localModel: string, remoteModel: string):
     model: hasLocalModel ? localModel : remoteModel,
   });
   return sources;
+}
+
+function midPoint(a: Point | null, b: Point | null): Point | null {
+  return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a ?? b;
 }
 
 function boxAround(points: Point[]): CamBox {
@@ -202,7 +212,25 @@ interface Ml5Pose {
   keypoints: Ml5Keypoint[];
 }
 
+/**
+ * ml5.js v1 MoveNet rescales video keypoints by (video.width / video.videoWidth, video.height / video.videoHeight).
+ * A hidden <video> without width/height attributes has width=0, height=0, collapsing every keypoint to (0, 0).
+ */
+export function syncMl5VideoDimensions(video: {
+  videoWidth: number;
+  videoHeight: number;
+  width: number;
+  height: number;
+}): { vw: number; vh: number } {
+  const vw = video.videoWidth || 640;
+  const vh = video.videoHeight || 480;
+  if (video.width !== vw) video.width = vw;
+  if (video.height !== vh) video.height = vh;
+  return { vw, vh };
+}
+
 interface Ml5BodyPoseModel {
+  ready?: Promise<unknown>;
   detect?: (
     input: HTMLVideoElement | HTMLCanvasElement,
     cb?: (results: Ml5Pose[]) => void
@@ -386,6 +414,9 @@ export class StageCameraTracker {
           modelType: 'MULTIPOSE_LIGHTNING',
           flipped: false,
         });
+        if (model?.ready && typeof model.ready.then === 'function') {
+          await model.ready;
+        }
         this.ml5Model = model;
         this.ml5Loading = false;
         return 'ml5.js BodyPose (MoveNet) พร้อมใช้งาน';
@@ -635,10 +666,15 @@ export class StageCameraTracker {
         const pb = seen(b);
         if (pa && pb) bones.push([pa, pb]);
       }
-      bodies.push({ box: boxAround(points), points, bones });
+      // Heel + toes are on the ground; the ankle is the fallback. [ankle, heel, toes] per side
+      const feet = [[27, 29, 31], [28, 30, 32]]
+        .map(([ankle, heel, toes]) => midPoint(seen(heel), seen(toes)) ?? seen(ankle))
+        .filter((f): f is Point => f !== null);
+      bodies.push({ box: boxAround(points), points, bones, feet });
     }
 
     const people: PersonDetection[] = [];
+    const arms: ArmPose[] = [];
     for (const p of poses) {
       const pick = (idx: number) => {
         const lm = p[idx];
@@ -655,6 +691,14 @@ export class StageCameraTracker {
       });
       const mappedPerson = headTop ? this.mapPerson(headTop, H) : null;
       if (mappedPerson) people.push(mappedPerson);
+      arms.push({
+        leftWrist: pick(15),
+        rightWrist: pick(16),
+        leftShoulder: pick(11),
+        rightShoulder: pick(12),
+        leftHip: pick(23),
+        rightHip: pick(24),
+      });
     }
 
     const targets = this.selectMediaPipeTargets(pose, config.poseTarget, toCam);
@@ -669,7 +713,7 @@ export class StageCameraTracker {
       }
     }
 
-    return { pointers, debugPoints, bodies, people, faces: [] };
+    return { pointers, debugPoints, bodies, people, faces: [], arms };
   }
 
   private selectMediaPipeTargets(
@@ -716,6 +760,8 @@ export class StageCameraTracker {
       return emptyResult(this.getStatus('ml5'));
     }
 
+    const { vw, vh } = syncMl5VideoDimensions(video);
+
     // Trigger asynchronous non-blocking MoveNet detection on the latest frame
     if (!this.ml5DetectBusy && typeof this.ml5Model.detect === 'function') {
       this.ml5DetectBusy = true;
@@ -749,8 +795,6 @@ export class StageCameraTracker {
       return emptyResult();
     }
 
-    const vw = video.videoWidth || 640;
-    const vh = video.videoHeight || 480;
     const toCam = (kp: Ml5Keypoint): Point => {
       const nx = kp.x / vw;
       const ny = kp.y / vh;
@@ -769,10 +813,12 @@ export class StageCameraTracker {
         if (pa && pb) bones.push([pa, pb]);
       }
       const points = visible.map(toCam);
-      bodies.push({ box: boxAround(points), points, bones });
+      const feet = ['left_ankle', 'right_ankle'].map((n) => byName.get(n)).filter((f): f is Point => f !== undefined);
+      bodies.push({ box: boxAround(points), points, bones, feet });
     }
 
     const people: PersonDetection[] = [];
+    const arms: ArmPose[] = [];
     for (const p of poses) {
       const pick = (name: string) => {
         const kp = p.keypoints.find((k) => k.name === name && (k.confidence ?? k.score ?? 0) > 0.3);
@@ -789,6 +835,14 @@ export class StageCameraTracker {
       });
       const mappedPerson = headTop ? this.mapPerson(headTop, H) : null;
       if (mappedPerson) people.push(mappedPerson);
+      arms.push({
+        leftWrist: pick('left_wrist'),
+        rightWrist: pick('right_wrist'),
+        leftShoulder: pick('left_shoulder'),
+        rightShoulder: pick('right_shoulder'),
+        leftHip: pick('left_hip'),
+        rightHip: pick('right_hip'),
+      });
     }
 
     const findKp = (name: string) =>
@@ -830,7 +884,7 @@ export class StageCameraTracker {
       }
     }
 
-    return { pointers, debugPoints, bodies, people, faces: [] };
+    return { pointers, debugPoints, bodies, people, faces: [], arms };
   }
 
   private processColorBlob(
@@ -881,6 +935,7 @@ export class StageCameraTracker {
       bodies: [],
       people: [],
       faces: [],
+      arms: [],
     };
   }
 
@@ -941,6 +996,7 @@ export class StageCameraTracker {
       bodies: [],
       people: [],
       faces: [],
+      arms: [],
     };
   }
 }

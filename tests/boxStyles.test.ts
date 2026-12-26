@@ -3,7 +3,9 @@ import {
   getBoxStyle,
   getStatBarStyle,
   hasAnyBoxStyle,
+  normalizeBoxScale,
   patchBoxStyle,
+  resolveBoxScale,
   patchStatBarStyle,
   resolveTextTone,
 } from '../shared/boxStyles';
@@ -39,5 +41,23 @@ describe('box styles', () => {
     expect(resolveTextTone({})).toBe('dark');
     expect(resolveTextTone({ frameSrc: '/media/f.png' })).toBe('light');
     expect(resolveTextTone({ frameSrc: '/media/f.png', textTone: 'dark' })).toBe('dark');
+  });
+
+  it('resolves and stores box sizes', () => {
+    expect(resolveBoxScale({})).toBe(1);
+    expect(resolveBoxScale({ scale: 1.25 })).toBe(1.25);
+    expect(resolveBoxScale({ scale: 9 })).toBe(2);
+    expect(resolveBoxScale({ scale: 0.1 })).toBe(0.5);
+    expect(resolveBoxScale({ scale: Number.NaN })).toBe(1);
+
+    expect(normalizeBoxScale(1)).toBeUndefined();
+    expect(normalizeBoxScale(undefined)).toBeUndefined();
+    expect(normalizeBoxScale(1.234)).toBe(1.23);
+    expect(normalizeBoxScale(3)).toBe(2);
+
+    let styles = patchBoxStyle(undefined, 'telemetry', { scale: normalizeBoxScale(1.5) });
+    expect(styles.boxes?.telemetry).toEqual({ scale: 1.5 });
+    styles = patchBoxStyle(styles, 'telemetry', { scale: normalizeBoxScale(1) });
+    expect(styles.boxes?.telemetry).toBeUndefined();
   });
 });

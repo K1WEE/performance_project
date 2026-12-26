@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0b7a3b"/><stop offset="0.35" stop-color="#34d399"/><stop offset="1" stop-color="#065f2c"/></linearGradient></defs>
+<g transform="rotate(-12 100 100)">
+<rect x="86" y="8" width="28" height="16" rx="3" fill="#ffcc00" stroke="#c99a00" stroke-width="3"/>
+<path d="M88 24 h24 v20 q24 16 24 44 v92 q0 10 -10 10 h-52 q-10 0 -10 -10 v-92 q0 -28 24 -44z" fill="url(#g)" stroke="#04542a" stroke-width="3"/>
+<rect x="64" y="96" width="72" height="50" fill="#fff"/>
+<text x="100" y="122" font-size="22" fill="#e11d48" font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">ซ่าส์!</text>
+<text x="100" y="140" font-size="12" fill="#0b7a3b" font-family="'Leelawadee UI','Tahoma','Noto Sans Thai',sans-serif" font-weight="900" text-anchor="middle">SODA</text>
+<path d="M80 60 q-4 50 0 120" stroke="#fff" stroke-width="6" opacity="0.45" fill="none" stroke-linecap="round"/>
+<circle cx="118" cy="70" r="4" fill="#fff" opacity="0.7"/><circle cx="112" cy="166" r="3" fill="#fff" opacity="0.7"/><circle cx="124" cy="80" r="2.5" fill="#fff" opacity="0.7"/>
+</g></svg>

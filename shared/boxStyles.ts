@@ -8,7 +8,7 @@ import type {
 } from './types';
 
 export const WALL_BOX_META: Array<{ key: WallBoxKey; label: string; hint: string }> = [
-  { key: 'telemetry', label: 'กล่องค่าสถานะ (ซ้ายบน)', hint: 'HP / Water / Hunger / Health' },
+  { key: 'telemetry', label: 'กล่องค่าสถานะ (ซ้ายบน)', hint: 'HP / Water / Hunger' },
   { key: 'clock', label: 'กล่อง Day + เวลา (ขวาบน)', hint: 'รวมหลอดสารหนู' },
   { key: 'qrBadge', label: 'กล่อง QR เล็ก (ขวาบน)', hint: 'แสดงเมื่อเปิด QR มุมจอ' },
   { key: 'vote', label: 'กล่องผลโหวต (กลางจอ)', hint: 'ซ่อนแล้วมือถือยังโหวตได้' },
@@ -19,7 +19,6 @@ export const STAT_BAR_META: Array<{ key: StatKey; label: string }> = [
   { key: 'hp', label: 'HP' },
   { key: 'water', label: 'Water' },
   { key: 'hunger', label: 'Hunger' },
-  { key: 'health', label: 'Health' },
   { key: 'arsenic', label: 'สารหนู (Arsenic)' },
 ];
 
@@ -29,6 +28,23 @@ export function getBoxStyle(cue: Pick<SceneCue, 'boxStyles'>, key: WallBoxKey): 
 
 export function getStatBarStyle(cue: Pick<SceneCue, 'boxStyles'>, key: StatKey): StatBarStyle {
   return cue.boxStyles?.statBars?.[key] ?? {};
+}
+
+export const BOX_SCALE_MIN = 0.5;
+export const BOX_SCALE_MAX = 2;
+
+/** The box size multiplier, clamped; 1 when not set */
+export function resolveBoxScale(style: WallBoxStyle): number {
+  const s = Number(style.scale);
+  if (!Number.isFinite(s) || s <= 0) return 1;
+  return Math.max(BOX_SCALE_MIN, Math.min(BOX_SCALE_MAX, s));
+}
+
+/** Value to store for a chosen size: undefined for the normal size so saved scripts stay small */
+export function normalizeBoxScale(scale: number | undefined): number | undefined {
+  if (scale === undefined || !Number.isFinite(scale)) return undefined;
+  const clamped = Math.max(BOX_SCALE_MIN, Math.min(BOX_SCALE_MAX, Math.round(scale * 100) / 100));
+  return Math.abs(clamped - 1) < 0.001 ? undefined : clamped;
 }
 
 /** Light text by default on a framed box (frames are usually dark art), dark text on the plain panel */

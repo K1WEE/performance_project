@@ -39,38 +39,42 @@
         "y": 1
       }
     ],
-    "showGrid": true
+    "showGrid": false
   },
   "floorRiverLayout": {
     "leftPercent": 11,
     "widthPercent": 48,
     "flowSpeed": 1,
-    "fishHitRadius": 0.085
+    "fishHitRadius": 0.085,
+    "fishStyle": "mekong",
+    "fishImageSrc": "/media/%E0%B8%82%E0%B8%A7%E0%B8%94%E0%B8%99%E0%B9%89%E0%B8%B3.webp",
+    "fishImageRotationDeg": 180,
+    "fishScale": 1.5
   },
   "cameraCalibration": {
-    "mode": "mediapipe",
-    "poseTarget": "feet",
-    "targetHex": "#44280d",
+    "mode": "ml5",
+    "poseTarget": "hands",
+    "targetHex": "#ce3640",
     "tolerance": 46,
     "sensitivity": 32,
     "minBlobArea": 28,
-    "mirrorX": true,
+    "mirrorX": false,
     "corners": [
       {
-        "x": 0.01897493222579401,
+        "x": 0.010168655685965085,
         "y": 0
       },
       {
-        "x": 0.9933947935787012,
-        "y": 0.009275838161317796
+        "x": 0.9915146135384818,
+        "y": 0.009363287671232876
       },
       {
-        "x": 0.9975178677452157,
-        "y": 0.9878119192226376
+        "x": 0.9814149981918007,
+        "y": 0.9834257534246575
       },
       {
-        "x": 0.05333388361341415,
-        "y": 0.9951500226516468
+        "x": 0,
+        "y": 0.9811813698630137
       }
     ],
     "detectFaces": false
